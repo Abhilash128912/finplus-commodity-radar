@@ -11,3 +11,8 @@
   * Connected NTFY mobile push alerts to `ntfy.sh/Finplus-Commodity`.
   * Verified 100% test pass rate in `tests/test_commodity_radar.py`.
 
+
+## [1.0.1] - 2026-12-01
+### Changed
+- Never logs in to INDmoney itself; collects the token only from the FinPlus token keeper (finplus-personal-finance). Login only if INDMONEY_AUTH_ROLE=master.
+- No built-in fallback ADMIN_TOKEN password. Runs without INDmoney login details.

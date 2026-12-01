@@ -207,10 +207,11 @@ class INDMoneyAuthClient:
         if not self.mpin:
             missing.append("INDMONEY_MPIN")
 
-        if missing:
+        if missing and self._may_login():
             raise InvalidCredentialsError(
                 f"Missing required INDmoney configuration keys: {', '.join(missing)}"
             )
+        # Not the token keeper: login details are not needed; the token comes from the keeper.
 
     def generate_current_totp(self) -> str:
         """Generates the current 6-digit RFC 6238 TOTP code."""
@@ -334,6 +335,8 @@ class INDMoneyAuthClient:
         """
         Synchronous token refresh. Respects 60s cooldown by sleeping via time.sleep if needed.
         """
+        if not self._may_login():
+            raise INDMoneyAuthError("Login blocked: only the FinPlus token keeper may log in to INDmoney.")
         with self._sync_refresh_lock:
             # Re-check cooldown under lock
             rem = self.get_cooldown_remaining()
@@ -349,6 +352,8 @@ class INDMoneyAuthClient:
         Asynchronous single-flight token refresh.
         Respects 60s cooldown using asyncio.sleep (never blocks event loop).
         """
+        if not self._may_login():
+            raise INDMoneyAuthError("Login blocked: only the FinPlus token keeper may log in to INDmoney.")
         if INDMoneyAuthClient._async_refresh_lock is None:
             INDMoneyAuthClient._async_refresh_lock = asyncio.Lock()
 
@@ -392,15 +397,15 @@ class INDMoneyAuthClient:
         if os.getenv("FINPLUS_ENV") == "test":
             return None
 
-        admin_token = os.getenv("ADMIN_TOKEN") or "finplus-admin-secret-2026"
+        admin_token = os.getenv("ADMIN_TOKEN", "").strip()
+        if not admin_token:
+            logger.error("ADMIN_TOKEN not set: cannot collect token from the FinPlus token keeper.")
+            return None
         candidates = []
-        env_master = os.getenv("AUTH_MASTER_URL") or os.getenv("STOCK_SCANNER_URL")
+        env_master = os.getenv("AUTH_MASTER_URL")
         if env_master:
             candidates.append(env_master.rstrip("/"))
-        candidates.extend([
-            "http://127.0.0.1:8001",
-            "https://finplus-stock-scanner.onrender.com",
-        ])
+        candidates.append("https://finplus-personal-finance.onrender.com")
 
         for base_url in candidates:
             url = f"{base_url}/api/auth/token"
@@ -426,8 +431,15 @@ class INDMoneyAuthClient:
         master_tok = self._fetch_token_from_master()
         if master_tok:
             return master_tok
+        if not self._may_login():
+            raise INDMoneyAuthError("NO DATA: token keeper unreachable; this app never logs in to INDmoney itself.")
         logger.info("Forcing fresh token generation via TOTP...")
         return self.generate_fresh_token(persist_to_env=True)
+
+    @staticmethod
+    def _may_login() -> bool:
+        """Only the single FinPlus token keeper may log in (INDMONEY_AUTH_ROLE=master)."""
+        return os.getenv("INDMONEY_AUTH_ROLE", "").strip().lower() == "master"
 
     def get_valid_token(self, auto_refresh: bool = True) -> str:
         """
@@ -444,6 +456,8 @@ class INDMoneyAuthClient:
             master_tok = self._fetch_token_from_master()
             if master_tok:
                 return master_tok
+            if not self._may_login():
+                raise INDMoneyAuthError("NO DATA: token keeper unreachable; this app never logs in to INDmoney itself.")
             logger.info("Current token expired or expiring soon. Refreshing via TOTP...")
             return self.generate_fresh_token()
 
