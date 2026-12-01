@@ -159,66 +159,58 @@ class INDMoneyCommodityFeed:
             return self._quote_cache
 
         formatted = {}
-        refreshed_once = False
-
-        for symbol, meta in ACTIVE_MCX_CONTRACTS.items():
-            scrip = meta["scrip_code"]
-            url = f"{self.BASE_URL}{self.QUOTES_ENDPOINT}?scrip-codes={scrip}"
-            
+        scrip_to_sym = {meta["scrip_code"]: sym for sym, meta in ACTIVE_MCX_CONTRACTS.items()}
+        url = f"{self.BASE_URL}{self.QUOTES_ENDPOINT}"
+        params = {"scrip-codes": ",".join(scrip_to_sym)}  # one call for all contracts
+        data = {}
+        for attempt in (1, 2):
             try:
-                resp = requests.get(url, headers=headers, timeout=2.0)
-                if resp.status_code in (401, 403) and not refreshed_once:
-                    refreshed_once = True
-                    logger.warning(f"INDstocks quote HTTP {resp.status_code}. Refreshing token once and retrying...")
-                    try:
-                        self.auth_client.force_refresh_token()
-                        headers = self.auth_client.get_auth_headers()
-                        resp = requests.get(url, headers=headers, timeout=2.0)
-                    except Exception as ref_err:
-                        logger.warning(f"Token refresh failed ({ref_err}). Setting 120s cooldown and falling back.")
-                        self._broker_cooldown_until = time.time() + 120
-                        break
-
-                if resp.status_code in (401, 403, 429):
-                    logger.warning(f"INDstocks quote HTTP {resp.status_code}. Setting 120s cooldown and falling back.")
-                    self._broker_cooldown_until = time.time() + 120
-                    break
-
-                if resp.status_code == 200:
-                    payload = resp.json()
-                    q = payload.get("data", {}).get(scrip, {})
-                    
-                    ltp = float(q.get("live_price", 0.0))
-                    high = float(q.get("day_high", ltp))
-                    low = float(q.get("day_low", ltp))
-                    open_p = float(q.get("day_open", ltp))
-                    prev_c = float(q.get("prev_close", ltp))
-                    chg_pct = float(q.get("day_change_percentage", 0.0))
-                    oi = int(q.get("open_interest", 0))
-                    vol = int(q.get("volume", 0))
-                    
-                    formatted[symbol] = {
-                        "symbol": symbol,
-                        "display_name": meta["display_name"],
-                        "trading_symbol": meta["trading_symbol"],
-                        "security_id": meta["security_id"],
-                        "scrip_code": scrip,
-                        "ltp": ltp,
-                        "high": high,
-                        "low": low,
-                        "open": open_p,
-                        "prev_close": prev_c,
-                        "change_pct": chg_pct,
-                        "open_interest": oi,
-                        "volume": vol,
-                        "lot_size": meta["lot_size"],
-                        "rupee_multiplier": meta["rupee_multiplier"],
-                        "source": "INDstocks MCX API"
-                    }
-                else:
-                    logger.warning(f"INDstocks quote error for {scrip}: HTTP {resp.status_code}")
+                resp = requests.get(url, headers=headers, params=params, timeout=4.0)
             except Exception as e:
-                logger.error(f"Error fetching quote for {scrip}: {e}")
+                logger.warning(f"MCX quote request failed: {type(e).__name__}")
+                break
+            if resp.status_code in (401, 403) and attempt == 1:
+                try:
+                    self.auth_client.force_refresh_token()   # client: re-collect from the keeper
+                    headers = self.auth_client.get_auth_headers()
+                    continue
+                except Exception as ref_err:
+                    logger.warning(f"Token re-collect failed ({ref_err}).")
+            if resp.status_code == 200:
+                data = (resp.json() or {}).get("data", {}) or {}
+            elif resp.status_code in (401, 403, 429):
+                logger.warning(f"INDstocks MCX quotes HTTP {resp.status_code}. Cooling down 60s.")
+                self._broker_cooldown_until = time.time() + 60
+            else:
+                logger.warning(f"INDstocks MCX quotes HTTP {resp.status_code}")
+            break
+
+        for scrip, symbol in scrip_to_sym.items():
+            q = data.get(scrip) or {}
+            ltp = float(q.get("live_price") or 0.0)
+            if ltp <= 0:
+                if data:
+                    logger.warning(f"No live price for {symbol} ({scrip}) in broker response")
+                continue
+            meta = ACTIVE_MCX_CONTRACTS[symbol]
+            formatted[symbol] = {
+                "symbol": symbol,
+                "display_name": meta["display_name"],
+                "trading_symbol": meta["trading_symbol"],
+                "security_id": meta["security_id"],
+                "scrip_code": scrip,
+                "ltp": ltp,
+                "high": float(q.get("day_high") or ltp),
+                "low": float(q.get("day_low") or ltp),
+                "open": float(q.get("day_open") or ltp),
+                "prev_close": float(q.get("prev_close") or ltp),
+                "change_pct": float(q.get("day_change_percentage") or 0.0),
+                "open_interest": int(q.get("open_interest") or 0),
+                "volume": int(q.get("volume") or 0),
+                "lot_size": meta["lot_size"],
+                "rupee_multiplier": meta["rupee_multiplier"],
+                "source": "INDstocks MCX API"
+            }
 
         if formatted:
             self._quote_cache = formatted
