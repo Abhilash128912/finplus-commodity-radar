@@ -77,7 +77,7 @@ def build_journal_pick(symbol: str, analysis: Dict[str, Any], quote: Dict[str, A
 class CommodityScheduler:
     def __init__(self):
         self.feed = CommodityMarketFeed(cache_ttl_seconds=60)
-        self.ind_feed = INDMoneyCommodityFeed(cache_ttl_seconds=15)
+        self.ind_feed = INDMoneyCommodityFeed(cache_ttl_seconds=3)
         self.engine = CommodityLuxAlgoEngine()
         self.hold = HoldConfirm()
         

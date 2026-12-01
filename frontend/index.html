@@ -754,8 +754,24 @@
       window.open('/floater', 'FinPlusCommodityFloater', 'width=420,height=220,alwaysOnTop=yes,resizable=yes');
     }
 
+    // Live prices every 3 s (broker quotes); full scan view every 15 s
+    async function loadLivePrices() {
+      try {
+        const res = await fetch('/api/live-quotes');
+        if (!res.ok) return;
+        const d = await res.json();
+        const map = {CRUDEOILM: 'crude', NATGASMINI: 'natgas', GOLDPETAL: 'gold'};
+        for (const [sym, q] of Object.entries(d.quotes || {})) {
+          const el = document.getElementById(`${map[sym]}-price`);
+          if (el && q.ltp != null) el.textContent = `₹${Number(q.ltp).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+        }
+      } catch (e) { /* next tick retries */ }
+    }
+
     loadData();
-    setInterval(loadData, 15000); // Poll every 15s
+    loadLivePrices();
+    setInterval(loadData, 15000);
+    setInterval(loadLivePrices, 3000);
   </script>
 </body>
 </html>

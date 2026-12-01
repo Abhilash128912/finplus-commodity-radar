@@ -138,6 +138,17 @@ def get_latest_scan() -> Dict[str, Any]:
         return sched.run_full_scan()
     return latest
 
+@app.get("/api/live-quotes")
+def get_live_quotes() -> Dict[str, Any]:
+    """Live MCX prices for the dashboard (broker quotes, cached 3 s). Signals still come from the scan."""
+    sched = get_scheduler()
+    if sched is None:
+        raise HTTPException(status_code=503, detail="Scheduler unavailable")
+    q = sched.ind_feed.fetch_live_quotes()
+    return {"ist_time": get_ist_now().strftime("%I:%M:%S %p IST"),
+            "quotes": {k: {"ltp": v.get("ltp"), "change_pct": v.get("change_pct")} for k, v in (q or {}).items()}}
+
+
 @app.get("/api/eia-shield")
 def get_eia_shield_status() -> Dict[str, Any]:
     crude = EIACalendarShield.get_shield_status("CRUDEOILM")
