@@ -21,6 +21,29 @@ from src.utils.time_and_logger import setup_logger, get_utc_iso, get_ist_now
 
 logger = setup_logger("CommodityScheduler")
 
+class HoldConfirm:
+    """A live breakout counts only if it is still there on a later scan 45 s - 4 min after first seen."""
+
+    def __init__(self, min_gap: float = 45.0, max_gap: float = 240.0):
+        self.min_gap, self.max_gap = min_gap, max_gap
+        self.first_seen: Dict[str, float] = {}
+
+    def confirm(self, symbol: str, direction: str, now: float = None) -> bool:
+        now = time.time() if now is None else now
+        key = f"{symbol}|{direction}"
+        for k in [k for k in self.first_seen if k.startswith(symbol + "|") and k != key]:
+            del self.first_seen[k]  # direction flipped: start again
+        seen = self.first_seen.get(key)
+        if seen is None or now - seen > self.max_gap:
+            self.first_seen[key] = now
+            return False
+        return now - seen >= self.min_gap
+
+    def reset(self, symbol: str) -> None:
+        for k in [k for k in self.first_seen if k.startswith(symbol + "|")]:
+            del self.first_seen[k]
+
+
 CONFIRMED_DIRECTIONS = {"BUY LONG (BREAKOUT)": "LONG", "SELL SHORT (BREAKDOWN)": "SHORT"}
 
 
@@ -53,6 +76,7 @@ class CommodityScheduler:
         self.ind_feed = INDMoneyCommodityFeed(cache_ttl_seconds=15)
         self.engine = CommodityLuxAlgoEngine()
         self.ntfy = CommodityNTFYDispatcher()
+        self.hold = HoldConfirm()
         
         self.latest_scan_results: Dict[str, Any] = {}
         self.last_scan_time_utc: str = ""
@@ -79,7 +103,8 @@ class CommodityScheduler:
         for symbol in COMMODITY_SPECS.keys():
             try:
                 df = self.feed.fetch_15m_candles(symbol, period="5d")
-                analysis = self.engine.analyze_commodity(symbol, df)
+                live = float((ind_quotes.get(symbol) or {}).get("ltp") or 0)
+                analysis = self.engine.analyze_commodity(symbol, df, live_ltp=live or None)
                 
                 # Ground LTP, High, Low, and OI with INDstocks live broker quote
                 if symbol in ind_quotes:
@@ -116,6 +141,10 @@ class CommodityScheduler:
                 # decides which picks are good enough for the phone alert. Pre-ignition is not sent.
                 if session_info["is_open"]:
                     pick = build_journal_pick(symbol, analysis, ind_quotes.get(symbol, {}))
+                    if not pick:
+                        self.hold.reset(symbol)  # breakout gone: hold check starts again
+                    elif not self.hold.confirm(symbol, pick["direction"]):
+                        pick = None  # first sighting: must still hold on the next scan (~1 min)
                     if pick:
                         now = get_ist_now()
                         send_pick(pick, bar_key=now.strftime("%Y-%m-%d ") + f"{now.hour:02d}:{now.minute // 15 * 15:02d}")

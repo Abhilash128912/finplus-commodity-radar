@@ -46,3 +46,57 @@ def test_forming_bar_dropped_closed_bar_kept():
     assert len(drop_forming_bar(df)) == 2  # bar starting "now" is still forming
     old = pd.DataFrame({"Close": [1, 2]}, index=idx[:2])
     assert len(drop_forming_bar(old)) == 2
+
+
+def test_hold_confirm_needs_second_scan():
+    from src.scheduler.commodity_scheduler import HoldConfirm
+    h = HoldConfirm()
+    assert h.confirm("CRUDEOIL", "LONG", now=1000) is False      # first sighting
+    assert h.confirm("CRUDEOIL", "LONG", now=1020) is False      # too soon
+    assert h.confirm("CRUDEOIL", "LONG", now=1060) is True       # held ~1 min
+    h.reset("CRUDEOIL")
+    assert h.confirm("CRUDEOIL", "LONG", now=1100) is False      # breakout vanished in between
+    assert h.confirm("CRUDEOIL", "SHORT", now=1160) is False     # flip restarts
+
+
+def test_volume_pace_projects_partial_bar():
+    from src.analytics.commodity_luxalgo_engine import volume_pace
+    assert round(volume_pace(500, 1 / 3, 1000), 2) == 1.5        # 5 min in, half avg volume
+    assert round(volume_pace(100, 0.05, 1000), 2) == 0.5         # first minute: floored at 3 min
+
+
+def _frame(n=120, last_close=None, forming_vol=0.0, forming=True):
+    import numpy as np
+    now = pd.Timestamp.now(tz="Asia/Kolkata")
+    start = now.floor("15min") - pd.Timedelta(minutes=15 * (n - 1))
+    if not forming:
+        start -= pd.Timedelta(minutes=15)
+    idx = pd.date_range(start=start, periods=n, freq="15min")
+    base = 6000 + np.sin(np.arange(n) / 3.0) * 2 + np.arange(n) * 0.05   # tight, slight uptrend
+    df = pd.DataFrame({"Open": base, "High": base + 1, "Low": base - 1, "Close": base,
+                       "Volume": np.full(n, 1000.0)}, index=idx)
+    if last_close is not None:
+        df.iloc[-1, df.columns.get_loc("Close")] = last_close
+        df.iloc[-1, df.columns.get_loc("High")] = last_close
+        df.iloc[-1, df.columns.get_loc("Volume")] = forming_vol
+    return df
+
+
+def test_live_breakout_vs_chase(monkeypatch):
+    from src.analytics import commodity_luxalgo_engine as eng
+    monkeypatch.setattr(eng.MCXSessionClock, "get_session_info",
+                        staticmethod(lambda: {"is_open": True, "phase": "US_SESSION_PRIME", "guidance": ""}))
+    monkeypatch.setattr(eng.EIACalendarShield, "get_shield_status",
+                        staticmethod(lambda s: {"shield_active": False, "message": ""}))
+    e = eng.CommodityLuxAlgoEngine()
+    probe = e.analyze_commodity("CRUDEOIL", _frame(), live_ltp=None)
+    top, atr = probe["box_top"], 0
+    raw = eng.calc_atr(eng.split_forming_bar(_frame())[0], e.atr_period).iloc[-1]
+    just_above = top + 0.2 * raw
+    far_above = top + 3 * raw
+    r1 = e.analyze_commodity("CRUDEOIL", _frame(last_close=just_above, forming_vol=5000), live_ltp=just_above)
+    assert r1["directive"] == "BUY LONG (BREAKOUT)" and r1["entry_price"] == round(just_above, 2)
+    r2 = e.analyze_commodity("CRUDEOIL", _frame(last_close=far_above, forming_vol=5000), live_ltp=far_above)
+    assert r2["directive"] != "BUY LONG (BREAKOUT)" and "chasing" in r2["reason"]
+    r3 = e.analyze_commodity("CRUDEOIL", _frame(last_close=just_above, forming_vol=1), live_ltp=just_above)
+    assert r3["directive"] != "BUY LONG (BREAKOUT)"

@@ -40,6 +40,29 @@ def calc_atr(df: pd.DataFrame, length: int = 200) -> pd.Series:
     eff_len = min(length, max(14, len(df) // 2))
     return calc_rma(tr, eff_len)
 
+MIN_BAR_FRACTION = 0.2      # judge volume pace only after 3 of the 15 minutes
+MAX_CHASE_ATR = 0.5         # skip if live price is already > 0.5 ATR beyond the box edge
+MIN_VOLUME_PACE = 1.0       # forming-bar volume, scaled to a full bar, vs 20-bar average
+
+
+def split_forming_bar(df: pd.DataFrame):
+    """Returns (closed_bars, forming_row_or_None, elapsed_fraction_of_forming_bar)."""
+    if isinstance(df.index, pd.DatetimeIndex) and len(df):
+        last = df.index[-1]
+        now = pd.Timestamp.now(tz=last.tz) if last.tz is not None else pd.Timestamp.now()
+        if last + pd.Timedelta(minutes=15) > now:
+            frac = max(0.0, min(1.0, (now - last).total_seconds() / 900.0))
+            return df.iloc[:-1].copy(), df.iloc[-1], frac
+    return df.copy(), None, 1.0
+
+
+def volume_pace(forming_volume: float, elapsed_fraction: float, vol_ma: float) -> float:
+    """Forming-bar volume projected to a full 15m bar, as a multiple of the average."""
+    if vol_ma <= 0:
+        return 0.0
+    return (forming_volume / max(elapsed_fraction, MIN_BAR_FRACTION)) / vol_ma
+
+
 def drop_forming_bar(df: pd.DataFrame) -> pd.DataFrame:
     """Signals use closed 15m bars only. The broker's last row is often the bar still forming."""
     df = df.copy()
@@ -62,7 +85,7 @@ class CommodityLuxAlgoEngine:
         self.atr_period = atr_period
         self.atr_mult = atr_mult
 
-    def analyze_commodity(self, symbol: str, df: pd.DataFrame) -> Dict[str, Any]:
+    def analyze_commodity(self, symbol: str, df: pd.DataFrame, live_ltp: float = None) -> Dict[str, Any]:
         """
         Runs comprehensive quantitative analysis on 15m candle dataframe for a commodity.
         """
@@ -73,7 +96,7 @@ class CommodityLuxAlgoEngine:
         if df.empty or len(df) < 50:
             return self._empty_result(symbol, "Insufficient candle history for analysis")
 
-        df = drop_forming_bar(df)
+        df, forming, bar_frac = split_forming_bar(df)
         if len(df) < 50:
             return self._empty_result(symbol, "Insufficient closed candles for analysis")
 
@@ -133,6 +156,17 @@ class CommodityLuxAlgoEngine:
         last_vol_ma = float(vol_mas[-1]) if not np.isnan(vol_mas[-1]) else 1.0
         last_ema20 = float(ema20s[-1])
         last_ema50 = float(ema50s[-1])
+        raw_atr = float(calc_atr(df, self.atr_period).iloc[-1])
+
+        # Live trigger: box, EMAs and average volume come from closed bars; the decision uses the
+        # live broker price and the forming bar's volume pace, so entry is not delayed to bar close.
+        live_price = float(live_ltp) if live_ltp and live_ltp > 0 else (
+            float(forming["Close"]) if forming is not None else last_close)
+        if forming is not None:
+            vol_ratio_live = volume_pace(float(forming["Volume"]), bar_frac, last_vol_ma)
+        else:
+            vol_ratio_live = (last_vol / last_vol_ma) if last_vol_ma > 0 else 0.0
+        last_close = live_price
         
         # Fallback if no box recently active
         if np.isnan(bx_top):
@@ -156,7 +190,7 @@ class CommodityLuxAlgoEngine:
         trend_pts = 30 if (bull_trend or bear_trend) else 10
         
         # 3. Volume Expansion (20 pts):
-        vol_ratio = (last_vol / last_vol_ma) if last_vol_ma > 0 else 1.0
+        vol_ratio = vol_ratio_live
         volume_pts = 20 if (vol_ratio >= VOLUME_EXPANSION_THRESHOLD) else (10 if vol_ratio >= 1.0 else 0)
         
         # 4. US Session Alignment (15 pts):
@@ -210,9 +244,11 @@ class CommodityLuxAlgoEngine:
             gain_per_lot = round((entry_price - target_1) * rupee_mult, 2)
         else:
             # Check Breakout Triggers
-            if last_close > bx_top and bull_trend and vol_ratio >= 1.0:
+            chase_long = (last_close - bx_top) > MAX_CHASE_ATR * raw_atr
+            chase_short = (bx_bottom - last_close) > MAX_CHASE_ATR * raw_atr
+            if last_close > bx_top and bull_trend and vol_ratio >= MIN_VOLUME_PACE and not chase_long:
                 directive = "BUY LONG (BREAKOUT)"
-                reason = f"Bullish breakout above {bx_top:,.2f} confirmed by 20 & 50 EMA and Volume ({vol_ratio:.1f}x)"
+                reason = f"Live breakout above {bx_top:,.2f} with 20 & 50 EMA trend and volume pace {vol_ratio:.1f}x"
                 entry_price = round(last_close, 2)
                 
                 # SL at box midline or bottom
@@ -227,9 +263,9 @@ class CommodityLuxAlgoEngine:
                 risk_per_lot = round(risk_pts * rupee_mult, 2)
                 gain_per_lot = round((target_1 - entry_price) * rupee_mult, 2)
                 
-            elif last_close < bx_bottom and bear_trend and vol_ratio >= 1.0:
+            elif last_close < bx_bottom and bear_trend and vol_ratio >= MIN_VOLUME_PACE and not chase_short:
                 directive = "SELL SHORT (BREAKDOWN)"
-                reason = f"Bearish breakdown below {bx_bottom:,.2f} confirmed by 20 & 50 EMA and Volume ({vol_ratio:.1f}x)"
+                reason = f"Live breakdown below {bx_bottom:,.2f} with 20 & 50 EMA trend and volume pace {vol_ratio:.1f}x"
                 entry_price = round(last_close, 2)
                 
                 risk_pts = bx_mid - last_close
@@ -243,11 +279,13 @@ class CommodityLuxAlgoEngine:
                 risk_per_lot = round(risk_pts * rupee_mult, 2)
                 gain_per_lot = round((entry_price - target_1) * rupee_mult, 2)
             else:
-                if last_close > bx_top and not bull_trend:
+                if (last_close > bx_top and chase_long) or (last_close < bx_bottom and chase_short):
+                    reason = f"Move already extended beyond the box (> {MAX_CHASE_ATR} ATR): skipped, no chasing"
+                elif last_close > bx_top and not bull_trend:
                     reason = f"Breakout above {bx_top:,.2f} VETOED: Price below 50 EMA (Counter-Trend Trap)"
                 elif last_close < bx_bottom and not bear_trend:
                     reason = f"Breakdown below {bx_bottom:,.2f} VETOED: Price above 50 EMA (Counter-Trend Trap)"
-                elif vol_ratio < 1.0 and (last_close > bx_top or last_close < bx_bottom):
+                elif vol_ratio < MIN_VOLUME_PACE and (last_close > bx_top or last_close < bx_bottom):
                     reason = f"Breakout lacks volume conviction (Vol: {vol_ratio:.2f}x avg)"
                 else:
                     reason = f"Inside Range ({bx_bottom:,.2f} - {bx_top:,.2f}). Awaiting US session ignition."
