@@ -16,3 +16,4 @@
 ### Changed
 - Never logs in to INDmoney itself; collects the token only from the FinPlus token keeper (finplus-personal-finance). Login only if INDMONEY_AUTH_ROLE=master.
 - No built-in fallback ADMIN_TOKEN password. Runs without INDmoney login details.
+- Real 15m candles from documented INDstocks endpoint /market/historical/15minute (epoch ms); removed synthetic "rolling bars" that fed fake data to the strategy.
