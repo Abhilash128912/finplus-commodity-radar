@@ -40,6 +40,17 @@ def calc_atr(df: pd.DataFrame, length: int = 200) -> pd.Series:
     eff_len = min(length, max(14, len(df) // 2))
     return calc_rma(tr, eff_len)
 
+def drop_forming_bar(df: pd.DataFrame) -> pd.DataFrame:
+    """Signals use closed 15m bars only. The broker's last row is often the bar still forming."""
+    df = df.copy()
+    if isinstance(df.index, pd.DatetimeIndex) and len(df):
+        last = df.index[-1]
+        now = pd.Timestamp.now(tz=last.tz) if last.tz is not None else pd.Timestamp.now()
+        if last + pd.Timedelta(minutes=15) > now:
+            df = df.iloc[:-1]
+    return df
+
+
 class CommodityLuxAlgoEngine:
     def __init__(
         self,
@@ -62,8 +73,10 @@ class CommodityLuxAlgoEngine:
         if df.empty or len(df) < 50:
             return self._empty_result(symbol, "Insufficient candle history for analysis")
 
-        df = df.copy()
-        
+        df = drop_forming_bar(df)
+        if len(df) < 50:
+            return self._empty_result(symbol, "Insufficient closed candles for analysis")
+
         # Calculate Technical Indicators
         df['ema20'] = df['Close'].ewm(span=EMA_FAST_PERIOD, adjust=False).mean()
         df['ema50'] = df['Close'].ewm(span=EMA_TREND_PERIOD, adjust=False).mean()

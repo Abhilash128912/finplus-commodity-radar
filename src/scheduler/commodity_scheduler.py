@@ -16,9 +16,36 @@ from src.analytics.commodity_priority_engine import CommodityPriorityEngine
 from src.analytics.session_clock import MCXSessionClock
 from src.analytics.eia_calendar_shield import EIACalendarShield
 from src.notifications.ntfy_dispatcher import CommodityNTFYDispatcher
+from src.notifications.journal_sender import send_pick
 from src.utils.time_and_logger import setup_logger, get_utc_iso, get_ist_now
 
 logger = setup_logger("CommodityScheduler")
+
+CONFIRMED_DIRECTIONS = {"BUY LONG (BREAKOUT)": "LONG", "SELL SHORT (BREAKDOWN)": "SHORT"}
+
+
+def build_journal_pick(symbol: str, analysis: Dict[str, Any], quote: Dict[str, Any]):
+    """Returns the journal payload for a confirmed breakout/breakdown, else None."""
+    direction = CONFIRMED_DIRECTIONS.get(str(analysis.get("directive", "")).strip())
+    entry = float(analysis.get("entry_price") or 0)
+    stop = float(analysis.get("stop_loss") or 0)
+    if not direction or entry <= 0 or stop <= 0:
+        return None
+    target = float(analysis.get("target_1") or 0) or None
+    return {
+        "source": "commodity",
+        "market": "MCX",
+        "symbol": symbol,
+        "direction": direction,
+        "entry": round(entry, 2),
+        "stop_loss": round(stop, 2),
+        "target": round(target, 2) if target else None,
+        "scrip_code": quote.get("scrip_code"),
+        "instrument": analysis.get("broker_trading_symbol") or symbol,
+        "score": float(analysis.get("confluence_score") or 0),
+        "reason": str(analysis.get("reason") or "")[:300],
+    }
+
 
 class CommodityScheduler:
     def __init__(self):
@@ -85,11 +112,13 @@ class CommodityScheduler:
                 analysis["option_directive"] = opt_directive
                 results[symbol] = analysis
                 
-                # If actionable directive during market hours, dispatch NTFY alert
-                directive = analysis.get("directive", "")
-                if "BUY" in directive or "SELL" in directive:
-                    if session_info["is_open"]:
-                        self.ntfy.send_breakout_alert(analysis)
+                # Confirmed breakouts only go to the Journal (the paper trader). The Journal
+                # decides which picks are good enough for the phone alert. Pre-ignition is not sent.
+                if session_info["is_open"]:
+                    pick = build_journal_pick(symbol, analysis, ind_quotes.get(symbol, {}))
+                    if pick:
+                        now = get_ist_now()
+                        send_pick(pick, bar_key=now.strftime("%Y-%m-%d ") + f"{now.hour:02d}:{now.minute // 15 * 15:02d}")
             except Exception as e:
                 logger.error(f"Error during scan of {symbol}: {e}")
                 err_res = self.engine._empty_result(symbol, f"Scan error: {str(e)}")
