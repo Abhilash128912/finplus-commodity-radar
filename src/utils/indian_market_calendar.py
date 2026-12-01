@@ -60,18 +60,22 @@ def is_mcx_market_open_ist() -> Tuple[bool, str]:
     if date_str in MCX_FULL_DAY_HOLIDAYS:
         return False, f"MCX Full-Day Holiday ({MCX_FULL_DAY_HOLIDAYS[date_str]})"
 
+    from src.analytics.session_clock import mcx_close_hhmm
+    close = mcx_close_hhmm(now_ist)
+    close_t = datetime.time(close // 100, close % 100)
+    close_s = f"{close // 100:02d}:{close % 100:02d}"
+
     # Morning session closed holiday (e.g. Diwali Balipratipada)
     if date_str in MCX_MORNING_CLOSED_HOLIDAYS:
         hol_name = MCX_MORNING_CLOSED_HOLIDAYS[date_str]
         if curr_time < datetime.time(17, 0):
             return False, f"MCX Morning Closed ({hol_name}) - Evening Session opens at 05:00 PM (17:00 IST)"
-        elif curr_time > datetime.time(23, 30):
-            return False, f"MCX Evening Session Closed (23:30 IST)"
+        elif curr_time >= close_t:
+            return False, f"MCX Evening Session Closed ({close_s} IST)"
         return True, f"MCX Evening Session Active ({hol_name})"
 
-    # Regular session: 09:00 to 23:30 IST
-    if not (datetime.time(9, 0) <= curr_time <= datetime.time(23, 30)):
-        return False, f"MCX Off-Hours (Current: {curr_time.strftime('%H:%M:%S')}, Hours: 09:00 - 23:30 IST)"
+    # Regular session: 09:00 to 23:30 IST (US summer) / 23:55 IST (US winter)
+    if not (datetime.time(9, 0) <= curr_time < close_t):
+        return False, f"MCX Off-Hours (Current: {curr_time.strftime('%H:%M:%S')}, Hours: 09:00 - {close_s} IST)"
 
     return True, "MCX Market Open"
-

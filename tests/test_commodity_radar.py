@@ -42,7 +42,7 @@ def test_session_clock_phases():
     assert res_prime["trade_permission"] is True
     
     # 4. Mandatory Square-off (23:20 IST)
-    dt_sqoff = datetime(2026, 11, 9, 23, 20, tzinfo=IST)
+    dt_sqoff = datetime(2026, 11, 9, 23, 35, tzinfo=IST)  # US winter: close 23:55, square-off from 23:30
     res_sqoff = MCXSessionClock.get_session_info(dt_sqoff)
     assert res_sqoff["phase"] == "INTRADAY_SQUARE_OFF"
     assert res_sqoff["trade_permission"] is False
@@ -50,7 +50,7 @@ def test_session_clock_phases():
 def test_eia_calendar_shield():
     """Verifies EIA shield triggers on Wednesday (Crude) and Thursday (NatGas) at 8:00 PM IST."""
     # Wednesday 19:58 IST (2 mins before Crude report)
-    dt_wed_shield = datetime(2026, 11, 11, 19, 58, tzinfo=IST)
+    dt_wed_shield = datetime(2026, 11, 11, 20, 58, tzinfo=IST)  # US winter: EIA 10:30 ET = 21:00 IST
     crude_shield = EIACalendarShield.get_shield_status("CRUDEOILM", dt_wed_shield)
     assert crude_shield["shield_active"] is True
     assert "SHIELD ACTIVE" in crude_shield["message"]
@@ -60,7 +60,7 @@ def test_eia_calendar_shield():
     assert natgas_wed["shield_active"] is False
     
     # Thursday 20:00 IST (Natgas release)
-    dt_thu_shield = datetime(2026, 11, 12, 20, 0, tzinfo=IST)
+    dt_thu_shield = datetime(2026, 11, 12, 21, 0, tzinfo=IST)
     natgas_shield = EIACalendarShield.get_shield_status("NATGASMINI", dt_thu_shield)
     assert natgas_shield["shield_active"] is True
     
@@ -191,3 +191,16 @@ def test_api_endpoints():
 if __name__ == "__main__":
     pytest.main(["-v", __file__])
 
+
+
+def test_us_summer_hours_and_eia():
+    """US daylight saving: MCX closes 23:30, square-off from 23:05, EIA at 20:00 IST."""
+    summer_sq = MCXSessionClock.get_session_info(datetime(2027, 6, 2, 23, 10, tzinfo=IST))
+    assert summer_sq["phase"] == "INTRADAY_SQUARE_OFF"
+    assert MCXSessionClock.get_session_info(datetime(2027, 6, 2, 23, 31, tzinfo=IST))["is_open"] is False
+    assert EIACalendarShield.get_shield_status("CRUDEOILM", datetime(2027, 6, 2, 20, 0, tzinfo=IST))["shield_active"] is True
+
+
+def test_us_winter_late_close():
+    assert MCXSessionClock.get_session_info(datetime(2026, 12, 2, 23, 40, tzinfo=IST))["is_open"] is True
+    assert MCXSessionClock.get_session_info(datetime(2026, 12, 2, 23, 56, tzinfo=IST))["is_open"] is False

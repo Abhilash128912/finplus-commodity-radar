@@ -6,11 +6,8 @@ Port: 8002
 import os
 import sys
 
-# Ensure D:\AI_APPS is in sys.path so finplus_core can be imported seamlessly
+# This app's own folder first, so its own finplus_core (client-only auth) is always the one used
 _RADAR_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-_AI_APPS_ROOT = os.path.dirname(_RADAR_DIR)
-if _AI_APPS_ROOT not in sys.path:
-    sys.path.insert(0, _AI_APPS_ROOT)
 if _RADAR_DIR not in sys.path:
     sys.path.insert(0, _RADAR_DIR)
 
@@ -22,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from typing import Dict, Any, Optional
 
-from config.settings import APP_NAME, APP_CODE, SERVER_PORT, NTFY_TOPIC
+from config.settings import APP_NAME, APP_CODE, SERVER_PORT
 from src.scheduler.commodity_scheduler import CommodityScheduler
 from src.analytics.session_clock import MCXSessionClock
 from src.analytics.eia_calendar_shield import EIACalendarShield
@@ -127,16 +124,15 @@ def get_system_status() -> Dict[str, Any]:
         "gateway_status": gateway_status,
         "utc_time": get_utc_iso(),
         "ist_time": get_ist_now().strftime("%I:%M:%S %p IST"),
-        "ntfy_topic": f"https://ntfy.sh/{NTFY_TOPIC}"
+        "trade_alerts": "Journal -> ntfy Finplus-Trades"
     }
 
 @app.get("/api/scan")
-def get_latest_scan(force: bool = False) -> Dict[str, Any]:
+def get_latest_scan() -> Dict[str, Any]:
+    """Read-only view of the latest scan (scans run on the background schedule)."""
     sched = get_scheduler()
     if sched is None:
         raise HTTPException(status_code=503, detail=f"Scheduler unavailable: {_scheduler_init_error}")
-    if force:
-        return sched.run_full_scan()
     latest = sched.get_latest_scan_results()
     if not latest:
         return sched.run_full_scan()
@@ -151,30 +147,3 @@ def get_eia_shield_status() -> Dict[str, Any]:
         "natural_gas": natgas,
         "timestamp_utc": get_utc_iso()
     }
-
-@app.post("/api/trigger-pulse")
-def trigger_pulse() -> Dict[str, Any]:
-    """Forces an instant scan and dispatches test alert to NTFY."""
-    sched = get_scheduler()
-    if sched is None:
-        raise HTTPException(status_code=503, detail=f"Scheduler unavailable: {_scheduler_init_error}")
-    logger.info("Manual test pulse requested via API")
-    scan = sched.run_full_scan()
-    # Trigger one forced alert for the highest scoring commodity
-    best_sym = None
-    best_score = -1
-    for sym, data in scan.get("commodities", {}).items():
-        if data.get("confluence_score", 0) > best_score:
-            best_score = data.get("confluence_score", 0)
-            best_sym = sym
-            
-    if best_sym:
-        sched.ntfy.send_breakout_alert(scan["commodities"][best_sym], force=True)
-        
-    return {
-        "status": "SUCCESS",
-        "message": f"Scan triggered. Evaluated {len(scan.get('commodities', {}))} assets.",
-        "top_asset": best_sym,
-        "score": best_score
-    }
-

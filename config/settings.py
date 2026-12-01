@@ -9,9 +9,7 @@ APP_CODE = "APP-03"
 SERVER_PORT = 8002
 SERVER_HOST = "127.0.0.1"
 
-# NTFY Configuration
-NTFY_TOPIC = "Finplus-Commodity"
-NTFY_SERVER = "https://ntfy.sh"
+# Phone alerts: picks go to the Journal, which alerts on ntfy topic Finplus-Trades
 
 # MCX Trading Session Hours (IST)
 MCX_MARKET_OPEN_IST = "09:00"

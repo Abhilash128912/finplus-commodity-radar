@@ -10,11 +10,9 @@ Fetches live MCX quotes, Open Interest, Day High/Low, and Options chains for:
 import os
 import sys
 
-# Ensure D:\AI_APPS is in sys.path
 _RADAR_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-_AI_APPS_ROOT = os.path.dirname(_RADAR_DIR)
-if _AI_APPS_ROOT not in sys.path:
-    sys.path.insert(0, _AI_APPS_ROOT)
+if _RADAR_DIR not in sys.path:
+    sys.path.insert(0, _RADAR_DIR)
 
 import time
 import json
@@ -63,6 +61,9 @@ ACTIVE_MCX_CONTRACTS = {
     }
 }
 
+ROLL_DAYS_BEFORE_EXPIRY = 3
+
+
 class INDMoneyCommodityFeed:
     BASE_URL = "https://api.indstocks.com"
     QUOTES_ENDPOINT = "/market/quotes/full"
@@ -75,16 +76,37 @@ class INDMoneyCommodityFeed:
         self._cache_time: float = 0.0
         self._broker_cooldown_until: float = 0.0
         self._instruments_df: Optional[pd.DataFrame] = None
-        
-        # Load local instruments dump if available
-        dump_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "mcx_instruments_sample.txt")
-        if os.path.exists(dump_path):
-            try:
-                self._instruments_df = pd.read_csv(dump_path, low_memory=False)
-                logger.info(f"Loaded {len(self._instruments_df)} MCX instruments from local INDstocks registry.")
-                self._resolve_active_front_month_contracts()
-            except Exception as e:
-                logger.warning(f"Could not load local instruments dump: {e}")
+        self._instruments_date: Optional[str] = None
+        self.refresh_instruments()
+
+    def refresh_instruments(self) -> None:
+        """Today's MCX contract list from the broker (once a day); bundled copy only as a fallback."""
+        today = time.strftime("%Y-%m-%d")
+        if self._instruments_date == today and self._instruments_df is not None:
+            return
+        df = None
+        try:
+            headers = self.auth_client.get_auth_headers()
+            resp = requests.get(f"{self.BASE_URL}{self.INSTRUMENTS_ENDPOINT}", headers=headers, timeout=45)
+            if resp.status_code == 200 and len(resp.content) > 1000:
+                import io
+                df = pd.read_csv(io.BytesIO(resp.content), low_memory=False)
+                logger.info(f"Downloaded today's MCX contract list ({len(df)} rows).")
+            else:
+                logger.warning(f"MCX contract list download HTTP {resp.status_code}; using bundled copy.")
+        except Exception as e:
+            logger.warning(f"MCX contract list download failed ({type(e).__name__}); using bundled copy.")
+        if df is None:
+            dump_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "mcx_instruments_sample.txt")
+            if os.path.exists(dump_path):
+                try:
+                    df = pd.read_csv(dump_path, low_memory=False)
+                except Exception as e:
+                    logger.warning(f"Could not load bundled MCX list: {e}")
+        if df is not None and not df.empty:
+            self._instruments_df = df
+            self._instruments_date = today
+            self._resolve_active_front_month_contracts()
 
     def _resolve_active_front_month_contracts(self) -> None:
         """Automatically rolls over ACTIVE_MCX_CONTRACTS to the nearest non-expired Fut contract."""
@@ -95,7 +117,9 @@ class INDMoneyCommodityFeed:
             futs = df[df["TRADING_SYMBOL"].astype(str).str.endswith(" Fut", na=False)].copy()
             futs["exp_dt"] = pd.to_datetime(futs["EXPIRY_DATE"], errors="coerce")
             today_str = time.strftime("%Y-%m-%d")
-            futs = futs[futs["exp_dt"] >= today_str].sort_values("exp_dt")
+            # Roll ROLL_DAYS_BEFORE_EXPIRY days early: the expiring contract gets thin and erratic
+            roll_cutoff = pd.Timestamp(today_str) + pd.Timedelta(days=ROLL_DAYS_BEFORE_EXPIRY)
+            futs = futs[futs["exp_dt"] >= roll_cutoff].sort_values("exp_dt")
             for sym in list(ACTIVE_MCX_CONTRACTS.keys()):
                 matches = futs[futs["TRADING_SYMBOL"].astype(str).str.startswith(f"{sym} ", na=False)]
                 if not matches.empty:
@@ -222,9 +246,14 @@ class INDMoneyCommodityFeed:
         if sub.empty:
             return None
 
-        # Find closest strike
+        # Only contracts that have not expired; nearest expiry first, then the closest strike
+        sub.loc[:, 'exp_dt'] = pd.to_datetime(sub['EXPIRY_DATE'], errors='coerce')
+        sub = sub[sub['exp_dt'] >= pd.Timestamp(time.strftime("%Y-%m-%d")) + pd.Timedelta(days=1)]
+        if sub.empty:
+            return None
+        sub = sub[sub['exp_dt'] == sub['exp_dt'].min()].copy()
         sub.loc[:, 'strike_diff'] = (sub['STRIKE_PRICE'] - atm_strike).abs()
-        nearest = sub.sort_values(by=['strike_diff', 'EXPIRY_DATE']).iloc[0]
+        nearest = sub.sort_values(by=['strike_diff']).iloc[0]
         
         return {
             "security_id": str(nearest['SECURITY_ID']),

@@ -15,7 +15,6 @@ from src.analytics.commodity_luxalgo_engine import CommodityLuxAlgoEngine
 from src.analytics.commodity_priority_engine import CommodityPriorityEngine
 from src.analytics.session_clock import MCXSessionClock
 from src.analytics.eia_calendar_shield import EIACalendarShield
-from src.notifications.ntfy_dispatcher import CommodityNTFYDispatcher
 from src.notifications.journal_sender import send_pick
 from src.utils.time_and_logger import setup_logger, get_utc_iso, get_ist_now
 
@@ -75,7 +74,6 @@ class CommodityScheduler:
         self.feed = CommodityMarketFeed(cache_ttl_seconds=60)
         self.ind_feed = INDMoneyCommodityFeed(cache_ttl_seconds=15)
         self.engine = CommodityLuxAlgoEngine()
-        self.ntfy = CommodityNTFYDispatcher()
         self.hold = HoldConfirm()
         
         self.latest_scan_results: Dict[str, Any] = {}
@@ -98,6 +96,7 @@ class CommodityScheduler:
         results = {}
         
         session_info = MCXSessionClock.get_session_info()
+        self.ind_feed.refresh_instruments()  # once a day: today's contracts + roll
         ind_quotes = self.ind_feed.fetch_live_quotes()
         
         for symbol in COMMODITY_SPECS.keys():
@@ -137,9 +136,9 @@ class CommodityScheduler:
                 analysis["option_directive"] = opt_directive
                 results[symbol] = analysis
                 
-                # Confirmed breakouts only go to the Journal (the paper trader). The Journal
-                # decides which picks are good enough for the phone alert. Pre-ignition is not sent.
-                if session_info["is_open"]:
+                # Confirmed breakouts only go to the Journal (the paper trader), and only in the US
+                # session window (the app's own trade window; Asian morning / late session = no new entries).
+                if session_info.get("trade_permission"):
                     pick = build_journal_pick(symbol, analysis, ind_quotes.get(symbol, {}))
                     if not pick:
                         self.hold.reset(symbol)  # breakout gone: hold check starts again

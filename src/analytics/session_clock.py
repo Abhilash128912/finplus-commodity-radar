@@ -6,6 +6,34 @@ Classifies the 14-hour MCX commodity trading day into institutional phases.
 from datetime import datetime
 from typing import Dict, Any
 from src.utils.time_and_logger import get_ist_now
+from zoneinfo import ZoneInfo
+
+NY = ZoneInfo("America/New_York")
+IST_TZ = ZoneInfo("Asia/Kolkata")
+
+
+def us_dst_active(now_dt: datetime) -> bool:
+    """True while the US is on daylight saving time (mid-March to early November)."""
+    aware = now_dt if now_dt.tzinfo else now_dt.replace(tzinfo=IST_TZ)
+    return bool(aware.astimezone(NY).dst())
+
+
+def mcx_close_hhmm(now_dt: datetime) -> int:
+    """MCX non-agri close: 23:30 IST during US daylight saving, 23:55 IST otherwise."""
+    return 2330 if us_dst_active(now_dt) else 2355
+
+
+def ny_time_in_ist_hhmm(now_dt: datetime, hour: int, minute: int) -> int:
+    """A New York clock time (today) expressed as IST HHMM - handles US daylight saving."""
+    aware = now_dt if now_dt.tzinfo else now_dt.replace(tzinfo=IST_TZ)
+    ny = aware.astimezone(NY).replace(hour=hour, minute=minute, second=0, microsecond=0)
+    ist = ny.astimezone(IST_TZ)
+    return ist.hour * 100 + ist.minute
+
+
+def _sub_minutes(hhmm: int, mins: int) -> int:
+    total = (hhmm // 100) * 60 + hhmm % 100 - mins
+    return (total // 60) * 100 + total % 60
 
 class MCXSessionClock:
     @staticmethod
@@ -31,8 +59,12 @@ class MCXSessionClock:
                 "ist_time": now_dt.strftime("%I:%M:%S %p IST")
             }
 
+        close_hhmm = mcx_close_hhmm(now_dt)
+        squareoff_hhmm = _sub_minutes(close_hhmm, 25)          # brokers square off 25 min before close
+        prime_start = ny_time_in_ist_hhmm(now_dt, 8, 30)       # US energy/metals day session
+        prime_end = ny_time_in_ist_hhmm(now_dt, 12, 0)
         # 2. Overnight closure
-        if time_int < 900 or time_int >= 2330:
+        if time_int < 900 or time_int >= close_hhmm:
             return {
                 "is_open": False,
                 "phase": "MARKET_CLOSED",
@@ -68,19 +100,19 @@ class MCXSessionClock:
             }
             
         # Mandatory square-off
-        if 2315 <= time_int < 2330:
+        if squareoff_hhmm <= time_int < close_hhmm:
             return {
                 "is_open": True,
                 "phase": "INTRADAY_SQUARE_OFF",
                 "phase_label": "🛑 MANDATORY SQUARE-OFF",
                 "trade_permission": False,
                 "badge_class": "bg-rose-950 text-rose-300 border-rose-500/50",
-                "guidance": "Intraday square-off window active (23:15–23:30 IST). Exit all open MIS positions.",
+                "guidance": f"Intraday square-off window active (from {squareoff_hhmm // 100:02d}:{squareoff_hhmm % 100:02d} IST). Exit all open MIS positions.",
                 "ist_time": now_dt.strftime("%I:%M:%S %p IST")
             }
             
         # US Prime Session (Golden Trading Window)
-        if 1800 <= time_int <= 2130:
+        if prime_start <= time_int <= prime_end:
             return {
                 "is_open": True,
                 "phase": "US_SESSION_PRIME",
@@ -92,7 +124,7 @@ class MCXSessionClock:
             }
             
         # Pre-US Compression Window
-        if 1400 <= time_int < 1730:
+        if 1400 <= time_int < prime_start:
             return {
                 "is_open": True,
                 "phase": "PRE_US_COMPRESSION",
@@ -104,7 +136,7 @@ class MCXSessionClock:
             }
             
         # Late US Session
-        if 2130 < time_int < 2315:
+        if prime_end < time_int < squareoff_hhmm:
             return {
                 "is_open": True,
                 "phase": "US_LATE_SESSION",

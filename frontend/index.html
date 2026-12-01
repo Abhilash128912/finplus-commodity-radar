@@ -87,9 +87,6 @@
       <button onclick="triggerScan()" class="bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs px-3 py-1.5 rounded-xl transition shadow active:scale-95">
         <i class="fa-solid fa-rotate mr-1"></i> Scan
       </button>
-      <button onclick="triggerTestPulse()" class="bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs px-3 py-1.5 rounded-xl border border-amber-500/30 transition">
-        📲 Test Pulse
-      </button>
       <button onclick="openFloater()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs px-2.5 py-1.5 rounded-xl border border-slate-700 transition" title="Pop Floating HUD">
         <i class="fa-solid fa-up-right-from-square"></i>
       </button>
@@ -556,7 +553,7 @@
   <!-- Footer -->
   <footer class="max-w-7xl w-full mx-auto pt-4 border-t border-slate-800 flex flex-col md:flex-row items-center justify-between text-xs text-slate-500 gap-2">
     <div>FinPlus+ Quantitative Trading Ecosystem • App #3: MCX Commodity Radar • Port :8002</div>
-    <div class="mono">Push Channel: <a href="https://ntfy.sh/Finplus-Commodity" target="_blank" class="text-amber-400 hover:underline">ntfy.sh/Finplus-Commodity</a></div>
+    <div class="mono">Trade alerts: Journal &rarr; Finplus-Trades</div>
   </footer>
 
   <script>
@@ -744,22 +741,12 @@
 
     async function triggerScan() {
       try {
-        const res = await fetch('/api/scan?force=true');
+        const res = await fetch('/api/scan');
         if (!res.ok) throw new Error("API network error: " + res.status);
         const data = await res.json();
         applyScanData(data);
       } catch (err) {
         console.error("Error triggering forced scan:", err);
-      }
-    }
-
-    async function triggerTestPulse() {
-      try {
-        const res = await fetch('/api/trigger-pulse', { method: 'POST' });
-        const d = await res.json();
-        alert(`Test Pulse Triggered!\nTop Asset: ${d.top_asset} (Score: ${d.score}/100)\nAlert dispatched to ntfy.sh/Finplus-Commodity`);
-      } catch (err) {
-        alert("Error sending pulse: " + err);
       }
     }
 
