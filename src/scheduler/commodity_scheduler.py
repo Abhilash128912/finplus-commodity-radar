@@ -46,6 +46,11 @@ class HoldConfirm:
 CONFIRMED_DIRECTIONS = {"BUY LONG (BREAKOUT)": "LONG", "SELL SHORT (BREAKDOWN)": "SHORT"}
 
 
+def _contract_scrip(symbol: str):
+    from src.feeds.indmoney_commodity_feed import ACTIVE_MCX_CONTRACTS
+    return (ACTIVE_MCX_CONTRACTS.get(symbol) or {}).get("scrip_code")
+
+
 def build_journal_pick(symbol: str, analysis: Dict[str, Any], quote: Dict[str, Any]):
     """Returns the journal payload for a confirmed breakout/breakdown, else None."""
     direction = CONFIRMED_DIRECTIONS.get(str(analysis.get("directive", "")).strip())
@@ -62,7 +67,7 @@ def build_journal_pick(symbol: str, analysis: Dict[str, Any], quote: Dict[str, A
         "entry": round(entry, 2),
         "stop_loss": round(stop, 2),
         "target": round(target, 2) if target else None,
-        "scrip_code": quote.get("scrip_code"),
+        "scrip_code": quote.get("scrip_code") or _contract_scrip(symbol),
         "instrument": analysis.get("broker_trading_symbol") or symbol,
         "score": float(analysis.get("confluence_score") or 0),
         "reason": str(analysis.get("reason") or "")[:300],
