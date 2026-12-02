@@ -110,6 +110,22 @@ class CommodityScheduler:
                 df = self.feed.fetch_15m_candles(symbol, period="5d")
                 live = float((ind_quotes.get(symbol) or {}).get("ltp") or 0)
                 analysis = self.engine.analyze_commodity(symbol, df, live_ltp=live or None)
+                try:  # permanent copy of candles + every breakout decision (Journal archive)
+                    from src.notifications import archive_sender
+                    archive_sender.push_df(f"MCX:{symbol}", df)
+                    d_ = str(analysis.get("directive", ""))
+                    r_ = str(analysis.get("reason", ""))
+                    if "BREAKOUT" in d_ or "BREAKDOWN" in d_ or "skipped" in r_ or "VETOED" in r_ or "lacks volume" in r_ or "No live range" in r_:
+                        state = ("BULLISH_IGNITION" if "LONG" in d_ else "BEARISH_IGNITION") if ("BREAKOUT" in d_ or "BREAKDOWN" in d_) else (
+                            "REJECTED_ORDER_FLOW" if "order flow" in r_ else "LATE_SKIPPED" if "extended" in r_ else
+                            "AWAITING_VOLUME" if "volume" in r_ else "NO_LIVE_BOX" if "No live range" in r_ else "REJECTED_EMA50")
+                        archive_sender.log_decision(f"MCX:{symbol}", "MCX", state,
+                                                    1 if ("LONG" in d_ or "above" in r_ or "Breakout" in r_) else -1,
+                                                    analysis.get("ltp"), analysis.get("box_top"), analysis.get("stop_loss"), r_,
+                                                    {"box": analysis.get("range_box"), "box_top": analysis.get("box_top"),
+                                                     "box_bottom": analysis.get("box_bottom")})
+                except Exception as arch_err:
+                    logger.debug(f"Archive skipped for {symbol}: {arch_err}")
                 
                 # Ground LTP, High, Low, and OI with INDstocks live broker quote
                 if symbol in ind_quotes:
