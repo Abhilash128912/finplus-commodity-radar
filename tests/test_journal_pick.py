@@ -32,6 +32,7 @@ def test_missing_stop_is_not_sent():
 def test_same_pick_sent_once(monkeypatch):
     calls = []
     monkeypatch.setattr(journal_sender, "_post", lambda p: calls.append(p))
+    monkeypatch.setenv("RENDER", "true")  # only the cloud copy sends picks
     journal_sender._sent.clear()
     p = {"source": "commodity", "symbol": "CRUDEOIL", "direction": "LONG"}
     assert journal_sender.send_pick(p, "2026-12-01 18:15") is True
