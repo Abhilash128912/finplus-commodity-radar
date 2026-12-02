@@ -21,6 +21,7 @@ from config.settings import (
     COMMODITY_SPECS
 )
 from src.analytics.session_clock import MCXSessionClock
+from src.analytics import luxalgo_range, order_flow
 from src.analytics.eia_calendar_shield import EIACalendarShield
 
 def calc_rma(series: pd.Series, length: int) -> pd.Series:
@@ -106,11 +107,7 @@ class CommodityLuxAlgoEngine:
         df['vol_ma'] = df['Volume'].rolling(20).mean()
         df['atr'] = calc_atr(df, self.atr_period) * self.atr_mult
         
-        # LuxAlgo Box Boundaries (Rolling mean of lookback)
-        ma = df['Close'].rolling(self.lookback).mean()
-        atr = df['atr']
-        
-        n_bars = len(df)
+        # LuxAlgo Range Detector, same rules as on TradingView (length 20, mult 1.0, ATR 500)
         closes = df['Close'].values
         highs = df['High'].values
         lows = df['Low'].values
@@ -118,37 +115,14 @@ class CommodityLuxAlgoEngine:
         vol_mas = df['vol_ma'].values
         ema20s = df['ema20'].values
         ema50s = df['ema50'].values
-        ma_vals = ma.values
-        atr_vals = atr.values
-        
-        # State tracking
-        bx_top = np.nan
-        bx_bottom = np.nan
-        bx_mid = np.nan
-        bx_right = -1
-        is_compressed = False
-        
-        for n in range(self.lookback, n_bars):
-            curr_ma = ma_vals[n]
-            curr_atr = atr_vals[n]
-            if np.isnan(curr_ma) or np.isnan(curr_atr):
-                continue
-                
-            count = 0
-            for i in range(self.lookback):
-                bar_idx = n - i
-                if abs(closes[bar_idx] - curr_ma) > curr_atr:
-                    count += 1
-                    
-            if count == 0:
-                is_compressed = True
-                bx_top = curr_ma + curr_atr
-                bx_bottom = curr_ma - curr_atr
-                bx_mid = curr_ma
-                bx_right = n
-            elif n > bx_right + 12:
-                is_compressed = False
-                
+        rng_box = luxalgo_range.detect(highs, lows, closes, length=self.lookback, mult=self.atr_mult,
+                                       atr_len=self.atr_period)
+        box_live = bool(rng_box["live"])
+        bx_top = rng_box["top"] if rng_box["has_box"] else np.nan
+        bx_bottom = rng_box["bottom"] if rng_box["has_box"] else np.nan
+        bx_mid = rng_box["mid"] if rng_box["has_box"] else np.nan
+        is_compressed = bool(rng_box["coiling"])
+
         last_close = float(closes[-1])
         last_high = float(highs[-1])
         last_low = float(lows[-1])
@@ -156,7 +130,7 @@ class CommodityLuxAlgoEngine:
         last_vol_ma = float(vol_mas[-1]) if not np.isnan(vol_mas[-1]) else 1.0
         last_ema20 = float(ema20s[-1])
         last_ema50 = float(ema50s[-1])
-        raw_atr = float(calc_atr(df, self.atr_period).iloc[-1])
+        raw_atr = float(rng_box["atr"] or (last_close * 0.005))
 
         # Live trigger: box, EMAs and average volume come from closed bars; the decision uses the
         # live broker price and the forming bar's volume pace, so entry is not delayed to bar close.
@@ -168,11 +142,9 @@ class CommodityLuxAlgoEngine:
             vol_ratio_live = (last_vol / last_vol_ma) if last_vol_ma > 0 else 0.0
         last_close = live_price
         
-        # Fallback if no box recently active
+        # No LuxAlgo range yet: nothing to break (no made-up box from recent highs/lows)
         if np.isnan(bx_top):
-            bx_top = max(highs[-16:])
-            bx_bottom = min(lows[-16:])
-            bx_mid = (bx_top + bx_bottom) / 2.0
+            bx_top = bx_bottom = bx_mid = last_close
             
         box_width_pct = ((bx_top - bx_bottom) / last_close) * 100.0
         
@@ -213,8 +185,8 @@ class CommodityLuxAlgoEngine:
         # Pre-Ignition Launchpad Squeeze Gate for Commodities (Crude, NatGas, Gold)
         dist_to_top_pct = round(((bx_top - last_close) / max(1.0, bx_top)) * 100.0, 2)
         dist_to_bot_pct = round(((last_close - bx_bottom) / max(1.0, bx_bottom)) * 100.0, 2)
-        is_pre_ignition_long = (0.0 <= dist_to_top_pct <= 0.5) and bull_trend and session_info["is_open"]
-        is_pre_ignition_short = (0.0 <= dist_to_bot_pct <= 0.5) and bear_trend and session_info["is_open"]
+        is_pre_ignition_long = box_live and (0.0 <= dist_to_top_pct <= 0.5) and bull_trend and session_info["is_open"]
+        is_pre_ignition_short = box_live and (0.0 <= dist_to_bot_pct <= 0.5) and bear_trend and session_info["is_open"]
 
         if eia_info["shield_active"]:
             directive = "PAUSED (EIA NEWS SHIELD)"
@@ -223,30 +195,28 @@ class CommodityLuxAlgoEngine:
             directive = "STANDBY (MARKET CLOSED)"
             reason = session_info["guidance"]
         elif is_pre_ignition_long:
-            directive = "⚡ PRE-IGNITION LAUNCHPAD (BUY CALL / LONG)"
-            reason = f"Coiled at Launchpad: Price ({last_close:,.1f}) is only {dist_to_top_pct}% below Box Top ({bx_top:,.1f}) with 20/50 EMA momentum."
-            entry_price = round(last_close, 2)
-            risk_pts = round(max(last_close * 0.006, last_close - bx_mid), 2)
-            stop_loss = round(entry_price - risk_pts, 2)
-            target_1 = round(entry_price + (risk_pts * RISK_REWARD_RATIO), 2)
-            target_2 = round(entry_price + (risk_pts * 2.5), 2)
-            risk_per_lot = round(risk_pts * rupee_mult, 2)
-            gain_per_lot = round((target_1 - entry_price) * rupee_mult, 2)
+            directive = "WATCH (NEAR BOX TOP)"
+            reason = f"Price ({last_close:,.1f}) is {dist_to_top_pct}% below the box top ({bx_top:,.1f}). Watch only - no trade until it breaks."
         elif is_pre_ignition_short:
-            directive = "⚡ PRE-IGNITION LAUNCHPAD (BUY PUT / SHORT)"
-            reason = f"Coiled at Breakdown Edge: Price ({last_close:,.1f}) is only {dist_to_bot_pct}% above Box Bottom ({bx_bottom:,.1f}) with downward momentum."
-            entry_price = round(last_close, 2)
-            risk_pts = round(max(last_close * 0.006, bx_mid - last_close), 2)
-            stop_loss = round(entry_price + risk_pts, 2)
-            target_1 = round(entry_price - (risk_pts * RISK_REWARD_RATIO), 2)
-            target_2 = round(entry_price - (risk_pts * 2.5), 2)
-            risk_per_lot = round(risk_pts * rupee_mult, 2)
-            gain_per_lot = round((entry_price - target_1) * rupee_mult, 2)
+            directive = "WATCH (NEAR BOX BOTTOM)"
+            reason = f"Price ({last_close:,.1f}) is {dist_to_bot_pct}% above the box bottom ({bx_bottom:,.1f}). Watch only - no trade until it breaks."
         else:
             # Check Breakout Triggers
             chase_long = (last_close - bx_top) > MAX_CHASE_ATR * raw_atr
             chase_short = (bx_bottom - last_close) > MAX_CHASE_ATR * raw_atr
-            if last_close > bx_top and bull_trend and vol_ratio >= MIN_VOLUME_PACE and not chase_long:
+            brk_up = box_live and last_close > bx_top
+            brk_dn = box_live and last_close < bx_bottom
+            flow = None
+            if (brk_up and bull_trend and not chase_long) or (brk_dn and bear_trend and not chase_short):
+                frow = None
+                if forming is not None:
+                    frow = forming.copy()
+                    frow["High"] = max(float(forming["High"]), last_close)
+                    frow["Low"] = min(float(forming["Low"]), last_close)
+                flow = order_flow.analyze(df, frow, last_close, 1 if brk_up else -1)
+            if flow is not None and not flow["ok"]:
+                reason = f"{'Breakout' if brk_up else 'Breakdown'} skipped - order flow against it: " + "; ".join(flow["reasons"])
+            elif brk_up and bull_trend and vol_ratio >= MIN_VOLUME_PACE and not chase_long:
                 directive = "BUY LONG (BREAKOUT)"
                 reason = f"Live breakout above {bx_top:,.2f} with 20 & 50 EMA trend and volume pace {vol_ratio:.1f}x"
                 entry_price = round(last_close, 2)
@@ -263,7 +233,7 @@ class CommodityLuxAlgoEngine:
                 risk_per_lot = round(risk_pts * rupee_mult, 2)
                 gain_per_lot = round((target_1 - entry_price) * rupee_mult, 2)
                 
-            elif last_close < bx_bottom and bear_trend and vol_ratio >= MIN_VOLUME_PACE and not chase_short:
+            elif brk_dn and bear_trend and vol_ratio >= MIN_VOLUME_PACE and not chase_short:
                 directive = "SELL SHORT (BREAKDOWN)"
                 reason = f"Live breakdown below {bx_bottom:,.2f} with 20 & 50 EMA trend and volume pace {vol_ratio:.1f}x"
                 entry_price = round(last_close, 2)
@@ -279,7 +249,9 @@ class CommodityLuxAlgoEngine:
                 risk_per_lot = round(risk_pts * rupee_mult, 2)
                 gain_per_lot = round((entry_price - target_1) * rupee_mult, 2)
             else:
-                if (last_close > bx_top and chase_long) or (last_close < bx_bottom and chase_short):
+                if not box_live and (last_close > bx_top or last_close < bx_bottom):
+                    reason = "No live range box (the last range ended more than 5 candles ago). Waiting for a new range."
+                elif (last_close > bx_top and chase_long) or (last_close < bx_bottom and chase_short):
                     reason = f"Move already extended beyond the box (> {MAX_CHASE_ATR} ATR): skipped, no chasing"
                 elif last_close > bx_top and not bull_trend:
                     reason = f"Breakout above {bx_top:,.2f} VETOED: Price below 50 EMA (Counter-Trend Trap)"
@@ -303,6 +275,8 @@ class CommodityLuxAlgoEngine:
             "box_bottom": round(bx_bottom, 2),
             "box_mid": round(bx_mid, 2),
             "box_width_pct": round(box_width_pct, 2),
+            "range_box": {"live": box_live, "has_box": rng_box["has_box"], "age_bars": rng_box["age_bars"],
+                          "atr_len_used": rng_box["atr_len_used"]},
             "vol_ratio": round(vol_ratio, 2),
             "confluence_score": total_score,
             "score_breakdown": {

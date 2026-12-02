@@ -31,6 +31,23 @@ class CommodityMarketFeed:
             self.ind_feed = INDMoneyCommodityFeed(cache_ttl_seconds=15)
         return self.ind_feed
 
+    def _fetch_window(self, symbol: str, scrip: str, start_ms: int, end_ms: int):
+        """One broker call (max 7 days). Returns the candle list, [] when empty, None on error."""
+        try:
+            headers = self._get_ind_feed()._get_valid_headers()
+            resp = requests.get(f"{self.BASE_URL}{self.HISTORICAL_ENDPOINT}", headers=headers,
+                                params={"scrip-codes": scrip, "start_time": start_ms, "end_time": end_ms}, timeout=10.0)
+        except Exception as e:
+            logger.warning(f"Historical candles request failed for {symbol}: {type(e).__name__}")
+            return None
+        if resp.status_code != 200:
+            logger.warning(f"Historical candles for {symbol} ({scrip}): HTTP {resp.status_code} {resp.text[:120]}")
+            return None
+        try:
+            return ((resp.json().get("data") or {}).get(scrip) or {}).get("candles") or []
+        except ValueError:
+            return []
+
     def fetch_15m_candles(self, symbol: str, period: str = "5d") -> pd.DataFrame:
         """
         Fetches real 15-minute MCX candles from INDstocks:
@@ -54,29 +71,21 @@ class CommodityMarketFeed:
             return pd.DataFrame()
         scrip = meta["scrip_code"]
         end_ms = int(now * 1000)
-        start_ms = end_ms - 7 * 24 * 3600 * 1000  # broker maximum for 15minute
+        week_ms = 7 * 24 * 3600 * 1000  # broker maximum per call for 15minute
 
-        ind_feed = self._get_ind_feed()
-        try:
-            headers = ind_feed._get_valid_headers()
-            resp = requests.get(
-                f"{self.BASE_URL}{self.HISTORICAL_ENDPOINT}",
-                headers=headers,
-                params={"scrip-codes": scrip, "start_time": start_ms, "end_time": end_ms},
-                timeout=10.0,
-            )
-        except Exception as e:
-            logger.warning(f"Historical candles request failed for {symbol}: {type(e).__name__}")
+        candles = self._fetch_window(symbol, scrip, end_ms - week_ms, end_ms)
+        if candles is None:
             return pd.DataFrame()
-
-        if resp.status_code != 200:
-            logger.warning(f"Historical candles for {symbol} ({scrip}): HTTP {resp.status_code} {resp.text[:120]}")
-            return pd.DataFrame()
-
-        try:
-            candles = ((resp.json().get("data") or {}).get(scrip) or {}).get("candles") or []
-        except ValueError:
-            candles = []
+        # Older week: ATR 500 (TradingView default) needs ~520 bars = ~2 weeks of MCX sessions.
+        # It does not change during the day, so it is downloaded once every 6 hours.
+        old_key = f"{symbol}_15m_older"
+        old = self._candle_cache.get(old_key)
+        if not old or (now - old["timestamp"]) > 6 * 3600:
+            older = self._fetch_window(symbol, scrip, end_ms - 2 * week_ms, end_ms - week_ms) or []
+            old = {"data": older, "timestamp": now}
+            self._candle_cache[old_key] = old
+        seen = {c.get("ts") for c in candles}
+        candles = [c for c in old["data"] if c.get("ts") not in seen] + candles
         if not candles:
             logger.warning(f"Historical candles for {symbol} ({scrip}): broker returned none")
             return pd.DataFrame()

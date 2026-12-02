@@ -64,9 +64,10 @@ COMMODITY_SPECS: Dict[str, Dict[str, Any]] = {
 }
 
 # Quantitative Algorithm Parameters
-LUXALGO_LOOKBACK = 15
-LUXALGO_ATR_PERIOD = 200
-LUXALGO_ATR_MULT = 0.85
+# LuxAlgo Range Detector defaults, identical to the TradingView indicator (15m chart)
+LUXALGO_LOOKBACK = 20
+LUXALGO_ATR_PERIOD = 500
+LUXALGO_ATR_MULT = 1.0
 EMA_FAST_PERIOD = 20
 EMA_TREND_PERIOD = 50
 VOLUME_EXPANSION_THRESHOLD = 1.2 # 120% of 20-period average volume
