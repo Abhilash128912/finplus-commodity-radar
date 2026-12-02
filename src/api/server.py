@@ -149,6 +149,24 @@ def get_live_quotes() -> Dict[str, Any]:
             "quotes": {k: {"ltp": v.get("ltp"), "change_pct": v.get("change_pct")} for k, v in (q or {}).items()}}
 
 
+@app.get("/api/candles/{symbol}")
+def get_candles(symbol: str, bars: int = 120) -> Dict[str, Any]:
+    """Recent 15m MCX candles (the same data the scan uses), newest last. For checking why a move was or wasn't traded."""
+    sched = get_scheduler()
+    if sched is None:
+        raise HTTPException(status_code=503, detail="Scheduler unavailable")
+    df = sched.feed.fetch_15m_candles(symbol.upper(), period="5d")
+    if df is None or df.empty:
+        return {"symbol": symbol.upper(), "candles": []}
+    df = df.tail(max(10, min(bars, 600)))
+    out = []
+    for ts, r in df.iterrows():
+        out.append({"time_ist": ts.tz_convert("Asia/Kolkata").strftime("%d %b %H:%M") if getattr(ts, "tzinfo", None) else str(ts),
+                    "o": float(r["Open"]), "h": float(r["High"]), "l": float(r["Low"]), "c": float(r["Close"]),
+                    "v": float(r.get("Volume", 0) or 0)})
+    return {"symbol": symbol.upper(), "candles": out}
+
+
 @app.get("/api/session-study")
 def session_study(weeks: int = 6) -> Dict[str, Any]:
     """Replays the rules on the last few weeks and shows which hours give the best trades (runs in the background)."""
