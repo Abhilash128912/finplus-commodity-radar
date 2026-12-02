@@ -124,7 +124,7 @@ def get_system_status() -> Dict[str, Any]:
         "gateway_status": gateway_status,
         "utc_time": get_utc_iso(),
         "ist_time": get_ist_now().strftime("%I:%M:%S %p IST"),
-        "trade_alerts": "Journal -> ntfy Finplus-Trades"
+        "trade_alerts": "Journal -> Pushover (score 90+)"
     }
 
 @app.get("/api/scan")
