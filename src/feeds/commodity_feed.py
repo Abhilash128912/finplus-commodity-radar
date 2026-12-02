@@ -80,9 +80,13 @@ class CommodityMarketFeed:
         # It does not change during the day, so it is downloaded once every 6 hours.
         old_key = f"{symbol}_15m_older"
         old = self._candle_cache.get(old_key)
-        if not old or (now - old["timestamp"]) > 6 * 3600:
+        # Keep a good older week for 6 h; if the call failed or came back empty, retry in 5 minutes
+        if not old or (now - old["timestamp"]) > (6 * 3600 if old.get("data") else 300):
             older = self._fetch_window(symbol, scrip, end_ms - 2 * week_ms, end_ms - week_ms) or []
-            old = {"data": older, "timestamp": now}
+            if older or not old:
+                old = {"data": older, "timestamp": now}
+            else:
+                old["timestamp"] = now  # keep the last good copy, retry later
             self._candle_cache[old_key] = old
         seen = {c.get("ts") for c in candles}
         candles = [c for c in old["data"] if c.get("ts") not in seen] + candles
