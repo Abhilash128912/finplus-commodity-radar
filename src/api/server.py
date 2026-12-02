@@ -85,7 +85,7 @@ def serve_dashboard():
 
 @app.api_route("/health", methods=["GET", "HEAD"])
 def health_check():
-    return {"status": "ok", "app": APP_NAME}
+    return {"status": "ok", "app": APP_NAME, "version": os.getenv("RENDER_GIT_COMMIT", "")[:7] or None}
 
 @app.get("/floater")
 def serve_floater():
