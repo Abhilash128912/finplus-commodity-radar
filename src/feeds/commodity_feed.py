@@ -76,20 +76,23 @@ class CommodityMarketFeed:
         candles = self._fetch_window(symbol, scrip, end_ms - week_ms, end_ms)
         if candles is None:
             return pd.DataFrame()
-        # Older week: ATR 500 (TradingView default) needs ~520 bars = ~2 weeks of MCX sessions.
-        # It does not change during the day, so it is downloaded once every 6 hours.
-        old_key = f"{symbol}_15m_older"
-        old = self._candle_cache.get(old_key)
-        # Keep a good older week for 6 h; if the call failed or came back empty, retry in 5 minutes
-        if not old or (now - old["timestamp"]) > (6 * 3600 if old.get("data") else 300):
-            older = self._fetch_window(symbol, scrip, end_ms - 2 * week_ms, end_ms - week_ms) or []
-            if older or not old:
-                old = {"data": older, "timestamp": now}
-            else:
-                old["timestamp"] = now  # keep the last good copy, retry later
-            self._candle_cache[old_key] = old
+        # Older weeks: ATR 500 (TradingView default) needs ~520 bars, about two weeks of MCX sessions. Three older
+        # weeks are kept (so one failed download never leaves too few bars and no range on the chart).
+        # They do not change during the day: each is downloaded once every 6 hours, retried after 5 min if it failed.
+        older_all = []
+        for w in (1, 2, 3):
+            old_key = f"{symbol}_15m_older{w}"
+            old = self._candle_cache.get(old_key)
+            if not old or (now - old["timestamp"]) > (6 * 3600 if old.get("data") else 300):
+                got = self._fetch_window(symbol, scrip, end_ms - (w + 1) * week_ms, end_ms - w * week_ms) or []
+                if got or not old:
+                    old = {"data": got, "timestamp": now}
+                else:
+                    old["timestamp"] = now  # keep the last good copy, retry later
+                self._candle_cache[old_key] = old
+            older_all = old["data"] + older_all
         seen = {c.get("ts") for c in candles}
-        candles = [c for c in old["data"] if c.get("ts") not in seen] + candles
+        candles = [c for c in older_all if c.get("ts") not in seen] + candles
         if not candles:
             logger.warning(f"Historical candles for {symbol} ({scrip}): broker returned none")
             return pd.DataFrame()
@@ -100,7 +103,7 @@ class CommodityMarketFeed:
         df = df.dropna(subset=["Open", "High", "Low", "Close"])
         df["Volume"] = df["Volume"].fillna(0)
         if "ts" in df.columns:
-            df = df.sort_values("ts")
+            df = df.drop_duplicates("ts", keep="last").sort_values("ts")
             df.index = pd.to_datetime(df["ts"], unit="s", utc=True).dt.tz_convert("Asia/Kolkata")
             df = df.drop(columns=["ts"])
         df = df[["Open", "High", "Low", "Close", "Volume"]]

@@ -149,6 +149,13 @@ def get_live_quotes() -> Dict[str, Any]:
             "quotes": {k: {"ltp": v.get("ltp"), "change_pct": v.get("change_pct")} for k, v in (q or {}).items()}}
 
 
+@app.get("/api/session-study")
+def session_study(weeks: int = 6) -> Dict[str, Any]:
+    """Replays the rules on the last few weeks and shows which hours give the best trades (runs in the background)."""
+    from src.analytics import session_study as ss
+    return ss.start(max(3, min(weeks, 10)))
+
+
 @app.get("/api/eia-shield")
 def get_eia_shield_status() -> Dict[str, Any]:
     crude = EIACalendarShield.get_shield_status("CRUDEOILM")
