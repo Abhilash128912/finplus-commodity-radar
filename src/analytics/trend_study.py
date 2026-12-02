@@ -34,7 +34,7 @@ WINDOWS = {"09:00-12:00": ("09:00", "12:00"), "12:00-14:00": ("12:00", "14:00"),
            "17:00-19:00": ("17:00", "19:00"), "19:00-22:30": ("19:00", "22:30"), "22:30-close": ("22:30", "23:59")}
 
 
-def _signals(df: pd.DataFrame) -> List[Dict[str, Any]]:
+def _signals(df: pd.DataFrame, last_only: bool = False) -> List[Dict[str, Any]]:
     c, h, l, o, v = df.Close, df.High, df.Low, df.Open, df.Volume
     e20 = c.ewm(span=20, adjust=False).mean()
     e50 = c.ewm(span=50, adjust=False).mean()
@@ -43,7 +43,10 @@ def _signals(df: pd.DataFrame) -> List[Dict[str, Any]]:
     atr = tr.rolling(14).mean()
     vavg = v.shift(1).rolling(20).mean()
     out = []
-    for i in range(WARMUP, len(df) - 1):
+    rng = [len(df) - 1] if last_only else range(WARMUP, len(df) - 1)
+    for i in rng:
+        if i < WARMUP:
+            continue
         a = float(atr.iloc[i])
         if not a or a != a:
             continue

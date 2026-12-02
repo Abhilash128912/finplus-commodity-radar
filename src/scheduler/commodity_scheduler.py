@@ -169,6 +169,19 @@ class CommodityScheduler:
                     if pick:
                         now = get_ist_now()
                         send_pick(pick, bar_key=now.strftime("%Y-%m-%d ") + f"{now.hour:02d}:{now.minute // 15 * 15:02d}")
+                # TEST: trend-continuation pullback (scorecard only, never the phone). Own window 12:00-22:30.
+                try:
+                    from src.analytics import trend_signal
+                    now_t = get_ist_now()
+                    ts = trend_signal.latest(symbol, df, now_t)
+                    analysis["trend_test"] = ({"direction": "LONG" if ts["dir"] > 0 else "SHORT", "entry": round(ts["entry"], 2),
+                                               "stop": round(ts["stop"], 2), "bar": ts["bar_time"].strftime("%H:%M")}
+                                              if ts else None)
+                    if ts:
+                        tpick = trend_signal.journal_pick(symbol, ts, ind_quotes.get(symbol, {}), _contract_scrip(symbol))
+                        send_pick(tpick, bar_key="trend " + ts["bar_time"].strftime("%Y-%m-%d %H:%M"))
+                except Exception as trend_err:
+                    logger.debug(f"Trend test skipped for {symbol}: {trend_err}")
             except Exception as e:
                 logger.error(f"Error during scan of {symbol}: {e}")
                 err_res = self.engine._empty_result(symbol, f"Scan error: {str(e)}")
