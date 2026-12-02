@@ -112,6 +112,7 @@ class CommodityPriorityEngine:
             }
             
         # 4. Range Consolidation -> Standby (Theta Protection)
+        live_box = bool((analysis.get("range_box") or {}).get("live"))
         return {
             "recommended_action": "HOLD CASH / DO NOT BUY OPTIONS",
             "contract": "NONE",
@@ -122,7 +123,8 @@ class CommodityPriorityEngine:
             "lot_size": lot_size,
             "sl_rule": "--",
             "target_rule": "--",
-            "advice": "Price is inside 15m compression box. Options will suffer theta decay. Await confirmed boundary breakout."
+            "advice": ("Price is inside a live 15m range. Options lose value while it waits. Await a confirmed breakout."
+                       if live_box else "No live 15m range right now. Hold cash until a new range forms and breaks.")
         }
 
     @staticmethod
@@ -171,7 +173,12 @@ class CommodityPriorityEngine:
         # Attach the exact option directive
         opt_directive = CommodityPriorityEngine.determine_option_directive(best_sym, best_data)
         
-        status_label = "🔥 ACTIVE BREAKOUT IGNITION" if best["is_active_breakout"] else "👀 TOP COILING COMPRESSION (PRIME WATCH)"
+        if best["is_active_breakout"]:
+            status_label = "🔥 ACTIVE BREAKOUT IGNITION"
+        elif (best_data.get("range_box") or {}).get("live"):
+            status_label = "👀 INSIDE A LIVE RANGE (WATCH FOR BREAKOUT)"
+        else:
+            status_label = "⏸ NO LIVE RANGE (WAITING)"
         
         return {
             "symbol": best_sym,
