@@ -28,14 +28,21 @@ def enabled() -> bool:
 
 
 def _post(path: str, items: List[Dict[str, Any]]) -> None:
+    """Retries twice (after 5 s and 20 s) so candles are not lost when the Journal is busy or restarting."""
     url = os.getenv("JOURNAL_URL", DEFAULT_JOURNAL_URL).rstrip("/") + path
-    try:
-        r = requests.post(url, json={"items": items}, headers={"Authorization": f"Bearer {os.getenv('ADMIN_TOKEN', '').strip()}"},
-                          timeout=60)
-        if r.status_code != 200:
-            logger.warning("Archive %s HTTP %s", path, r.status_code)
-    except requests.RequestException as e:
-        logger.warning("Archive %s failed: %s", path, type(e).__name__)
+    for attempt, wait in enumerate((0, 5, 20)):
+        if wait:
+            time.sleep(wait)
+        try:
+            r = requests.post(url, json={"items": items},
+                              headers={"Authorization": f"Bearer {os.getenv('ADMIN_TOKEN', '').strip()}"}, timeout=60)
+            if r.status_code == 200:
+                return
+            err = f"HTTP {r.status_code}"
+        except requests.RequestException as e:
+            err = type(e).__name__
+        if attempt == 2:
+            logger.warning("Archive %s failed after 3 tries: %s", path, err)
 
 
 def _bucket() -> str:
