@@ -50,7 +50,7 @@ async def lifespan(app: FastAPI):
     logger.info(f"Starting {APP_NAME} ({APP_CODE}) on port {SERVER_PORT}...")
     sched = get_scheduler()
     if sched is not None:
-        sched.start_background_loop(interval_seconds=60)
+        sched.start_background_loop(interval_seconds=30)
     else:
         logger.warning(f"Background scheduler not started: {_scheduler_init_error}")
     yield
@@ -144,7 +144,7 @@ def get_live_quotes() -> Dict[str, Any]:
     sched = get_scheduler()
     if sched is None:
         raise HTTPException(status_code=503, detail="Scheduler unavailable")
-    q = sched.ind_feed.fetch_live_quotes()
+    q = sched.ind_feed.fetch_live_quotes(max_age_seconds=3)
     return {"ist_time": get_ist_now().strftime("%I:%M:%S %p IST"),
             "quotes": {k: {"ltp": v.get("ltp"), "change_pct": v.get("change_pct")} for k, v in (q or {}).items()}}
 

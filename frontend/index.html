@@ -633,6 +633,7 @@
       if (!p || !p.symbol) return;
 
       document.getElementById('priority-asset-name').textContent = p.display_name || p.symbol;
+      window.__prioritySym = p.symbol;
       document.getElementById('priority-asset-price').textContent = p.ltp != null ? `₹${Number(p.ltp).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}` : '₹--';
       document.getElementById('priority-lot-unit').textContent = p.lot_unit || '--';
       
@@ -723,7 +724,8 @@
       // Levels
       const boxBottom = item.box_bottom != null ? `₹${Number(item.box_bottom).toLocaleString('en-IN')}` : '₹--';
       const boxTop = item.box_top != null ? `₹${Number(item.box_top).toLocaleString('en-IN')}` : '₹--';
-      document.getElementById(`${prefix}-box`).textContent = `${boxBottom} - ${boxTop}`;
+      document.getElementById(`${prefix}-box`).textContent = (item.box_top == null || item.box_bottom == null)
+        ? 'no range on chart' : `${boxBottom} - ${boxTop}` + ((item.range_box && !item.range_box.live) ? ' (old, not live)' : '');
       const ema20 = item.ema20 != null ? `₹${Number(item.ema20).toLocaleString('en-IN')}` : '₹--';
       const ema50 = item.ema50 != null ? `₹${Number(item.ema50).toLocaleString('en-IN')}` : '₹--';
       document.getElementById(`${prefix}-emas`).textContent = `${ema20} / ${ema50}`;
@@ -763,7 +765,10 @@
         const map = {CRUDEOILM: 'crude', NATGASMINI: 'natgas', GOLDPETAL: 'gold'};
         for (const [sym, q] of Object.entries(d.quotes || {})) {
           const el = document.getElementById(`${map[sym]}-price`);
-          if (el && q.ltp != null) el.textContent = `₹${Number(q.ltp).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+          const txt = q.ltp != null ? `₹${Number(q.ltp).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}` : null;
+          if (el && txt) el.textContent = txt;
+          // the "#1 best to trade" card shows the same live price (it used to show the price from the last scan)
+          if (txt && window.__prioritySym === sym) document.getElementById('priority-asset-price').textContent = txt;
         }
       } catch (e) { /* next tick retries */ }
     }

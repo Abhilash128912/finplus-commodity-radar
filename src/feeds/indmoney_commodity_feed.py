@@ -140,12 +140,13 @@ class INDMoneyCommodityFeed:
             self.auth_client.generate_fresh_token()
             return self.auth_client.get_auth_headers()
 
-    def fetch_live_quotes(self, force: bool = False) -> Dict[str, Any]:
+    def fetch_live_quotes(self, force: bool = False, max_age_seconds: Optional[float] = None) -> Dict[str, Any]:
         """
         Fetches real-time quotes directly from INDstocks API for all active MCX contracts.
         """
         now = time.time()
-        if not force and self._quote_cache and (now - self._cache_time) < self.cache_ttl:
+        ttl = self.cache_ttl if max_age_seconds is None else max_age_seconds   # the dashboard asks for 3 s
+        if not force and self._quote_cache and (now - self._cache_time) < ttl:
             return self._quote_cache
 
         if not force and now < self._broker_cooldown_until:

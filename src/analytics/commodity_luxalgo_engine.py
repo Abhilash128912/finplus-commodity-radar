@@ -259,8 +259,12 @@ class CommodityLuxAlgoEngine:
                     reason = f"Breakdown below {bx_bottom:,.2f} VETOED: Price above 50 EMA (Counter-Trend Trap)"
                 elif vol_ratio < MIN_VOLUME_PACE and (last_close > bx_top or last_close < bx_bottom):
                     reason = f"Breakout lacks volume conviction (Vol: {vol_ratio:.2f}x avg)"
+                elif not rng_box["has_box"]:
+                    reason = "No 15m range on the chart. Waiting for a range to form."
+                elif not box_live:
+                    reason = "No live range box (the last range ended more than 5 candles ago). Waiting for a new range."
                 else:
-                    reason = f"Inside Range ({bx_bottom:,.2f} - {bx_top:,.2f}). Awaiting US session ignition."
+                    reason = f"Inside the live range ({bx_bottom:,.2f} - {bx_top:,.2f}). Waiting for a breakout."
                     
         return {
             "symbol": symbol,
@@ -271,8 +275,9 @@ class CommodityLuxAlgoEngine:
             "ltp": last_close,
             "ema20": round(last_ema20, 2),
             "ema50": round(last_ema50, 2),
-            "box_top": round(bx_top, 2),
-            "box_bottom": round(bx_bottom, 2),
+            # No box on the chart: send nothing, not the price twice (it showed as "8,166 - 8,166")
+            "box_top": round(bx_top, 2) if rng_box["has_box"] else None,
+            "box_bottom": round(bx_bottom, 2) if rng_box["has_box"] else None,
             "box_mid": round(bx_mid, 2),
             "box_width_pct": round(box_width_pct, 2),
             "range_box": {"live": box_live, "has_box": rng_box["has_box"], "age_bars": rng_box["age_bars"],
