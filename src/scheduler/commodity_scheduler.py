@@ -71,6 +71,7 @@ def build_journal_pick(symbol: str, analysis: Dict[str, Any], quote: Dict[str, A
         "instrument": analysis.get("broker_trading_symbol") or symbol,
         "score": float(analysis.get("confluence_score") or 0),
         "reason": str(analysis.get("reason") or "")[:300],
+        "lot_size": quote.get("lot_size"),
     }
 
 
