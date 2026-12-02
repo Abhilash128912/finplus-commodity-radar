@@ -3,6 +3,7 @@ FinPlus+ MCX Session Clock & Market Phase Classifier
 Classifies the 14-hour MCX commodity trading day into institutional phases.
 """
 
+import os
 from datetime import datetime
 from typing import Dict, Any
 from src.utils.time_and_logger import get_ist_now
@@ -119,10 +120,24 @@ class MCXSessionClock:
                 "phase_label": "🔥 US SESSION PRIME IGNITION",
                 "trade_permission": True,
                 "badge_class": "bg-emerald-950 text-emerald-300 border-emerald-500/50",
-                "guidance": "NYMEX & COMEX pit trading open. Institutional volume active. Highest win-rate window.",
+                "guidance": "NYMEX & COMEX open. Trading window (6-week replay: 5 calls, 60% won at 1R).",
                 "ist_time": now_dt.strftime("%I:%M:%S %p IST")
             }
             
+        # Europe session: the 6-week replay (/api/session-study, 2 Dec 2026) found 17:00-19:00 IST the best
+        # window (12 calls, 58% won at 1R, +0.5R at 2R), so new trades are allowed from 17:00 (MCX_TRADE_FROM).
+        trade_from = int(os.getenv("MCX_TRADE_FROM", "1700"))
+        if trade_from <= time_int < prime_start:
+            return {
+                "is_open": True,
+                "phase": "EUROPE_SESSION",
+                "phase_label": "🌍 EUROPE SESSION (TRADING)",
+                "trade_permission": True,
+                "badge_class": "bg-emerald-950 text-emerald-300 border-emerald-500/50",
+                "guidance": "Europe session. Best window in the 6-week replay of our rules. New trades allowed.",
+                "ist_time": now_dt.strftime("%I:%M:%S %p IST")
+            }
+
         # Pre-US Compression Window
         if 1400 <= time_int < prime_start:
             return {
@@ -131,7 +146,7 @@ class MCXSessionClock:
                 "phase_label": "📦 PRE-US COMPRESSION",
                 "trade_permission": False,
                 "badge_class": "bg-amber-950 text-amber-300 border-amber-500/50",
-                "guidance": "Volatility coiling. Pre-US high/low compression box establishing. Awaiting US open.",
+                "guidance": "Afternoon: our rules lost money in this window in the 6-week replay (5 calls, 1 won). No new trades until 17:00.",
                 "ist_time": now_dt.strftime("%I:%M:%S %p IST")
             }
             
@@ -154,7 +169,7 @@ class MCXSessionClock:
             "phase_label": "☕ ASIAN SESSION (STANDBY)",
             "trade_permission": False,
             "badge_class": "bg-slate-800 text-slate-300 border-slate-700",
-            "guidance": "Asian morning session. Low liquidity / false breakout chop. Recommended to hold cash until European/US open.",
+            "guidance": "Morning: our rules lost money here in the 6-week replay (2 calls, both lost). No new trades until 17:00.",
             "ist_time": now_dt.strftime("%I:%M:%S %p IST")
         }
 
