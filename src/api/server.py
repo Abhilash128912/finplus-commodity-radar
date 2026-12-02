@@ -174,6 +174,13 @@ def session_study(weeks: int = 6) -> Dict[str, Any]:
     return ss.start(max(3, min(weeks, 10)))
 
 
+@app.get("/api/trend-study")
+def trend_study(weeks: int = 6) -> Dict[str, Any]:
+    """Backtest of a trend-continuation (pullback) setup at every hour of the MCX day (runs in the background)."""
+    from src.analytics import trend_study as ts
+    return ts.start(max(3, min(weeks, 10)))
+
+
 @app.get("/api/eia-shield")
 def get_eia_shield_status() -> Dict[str, Any]:
     crude = EIACalendarShield.get_shield_status("CRUDEOILM")
