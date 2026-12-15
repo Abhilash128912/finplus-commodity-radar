@@ -43,7 +43,10 @@ def calc_atr(df: pd.DataFrame, length: int = 200) -> pd.Series:
 
 MIN_BAR_FRACTION = 0.2      # judge volume pace only after 3 of the 15 minutes
 MAX_CHASE_ATR = 0.5         # skip if live price is already > 0.5 ATR beyond the box edge
-MIN_VOLUME_PACE = 1.0       # forming-bar volume, scaled to a full bar, vs 20-bar average
+# Volume filter: forming-bar volume, scaled to a full bar, must be at least this multiple of the 20-bar average.
+# Raised from 1.0 to 1.3 on 15-Dec-2026 (10-week study: calls with volume >= 1.3x hit their first target more often).
+# Set COMMODITY_MIN_VOLUME_PACE to change it.
+MIN_VOLUME_PACE = float(__import__('os').getenv('COMMODITY_MIN_VOLUME_PACE', '1.3'))
 
 
 def split_forming_bar(df: pd.DataFrame):
