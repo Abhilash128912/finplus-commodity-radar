@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from typing import Dict, Any, Optional
 
 from config.settings import APP_NAME, APP_CODE, SERVER_PORT
+import src.utils.alert_guard  # noqa: F401  (only the Journal messages the phone)
 from src.scheduler.commodity_scheduler import CommodityScheduler
 from src.analytics.session_clock import MCXSessionClock
 from src.analytics.eia_calendar_shield import EIACalendarShield

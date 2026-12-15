@@ -1,5 +1,8 @@
 # 📝 CHANGELOG - FinPlus+ MCX Commodity Radar (APP-03)
 
+### [2026-12-15] — Fresh start
+- Phone messages: direct posts to ntfy.sh and Pushover from this app are dropped (alert guard). Only the Trading Journal messages the phone, and it passes only Swing messages and its own Commodities, BTST and Swing trade alerts. Set PHONE_ALERTS_FROM_APP=1 to switch the guard off.
+
 ### [2026-11-08T17:20:00+05:30] — Initial Release v1.0.0 (Production Ready)
 * **Author:** Abhilash Babu / Antigravity AI
 * **Scope:**
