@@ -89,6 +89,7 @@ def test_live_breakout_vs_chase(monkeypatch):
                         staticmethod(lambda: {"is_open": True, "phase": "US_SESSION_PRIME", "guidance": ""}))
     monkeypatch.setattr(eng.EIACalendarShield, "get_shield_status",
                         staticmethod(lambda s: {"shield_active": False, "message": ""}))
+    monkeypatch.setattr(eng, "CHOP_LEVEL", 0)  # this test is about breakout and chase; the choppy-market filter has its own test
     e = eng.CommodityLuxAlgoEngine()
     probe = e.analyze_commodity("CRUDEOIL", _frame(), live_ltp=None)
     top, atr = probe["box_top"], 0
@@ -101,3 +102,15 @@ def test_live_breakout_vs_chase(monkeypatch):
     assert r2["directive"] != "BUY LONG (BREAKOUT)" and "chasing" in r2["reason"]
     r3 = e.analyze_commodity("CRUDEOIL", _frame(last_close=just_above, forming_vol=1), live_ltp=just_above)
     assert r3["directive"] != "BUY LONG (BREAKOUT)"
+
+
+def test_choppy_market_shows_no_call(monkeypatch):
+    from src.analytics import commodity_luxalgo_engine as eng
+    monkeypatch.setattr(eng.MCXSessionClock, "get_session_info",
+                        staticmethod(lambda: {"is_open": True, "phase": "US_SESSION_PRIME", "guidance": ""}))
+    monkeypatch.setattr(eng.EIACalendarShield, "get_shield_status",
+                        staticmethod(lambda s: {"shield_active": False, "message": ""}))
+    e = eng.CommodityLuxAlgoEngine()
+    top = e.analyze_commodity("CRUDEOIL", _frame(), live_ltp=None)["box_top"]
+    r = e.analyze_commodity("CRUDEOIL", _frame(last_close=top + 1, forming_vol=5000), live_ltp=top + 1)
+    assert r["directive"] == "STANDBY (CHOPPY MARKET)" and r["entry_price"] is None and "Choppy" in r["reason"]
