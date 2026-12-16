@@ -48,24 +48,6 @@ MAX_CHASE_ATR = 0.5         # skip if live price is already > 0.5 ATR beyond the
 # Set COMMODITY_MIN_VOLUME_PACE to change it.
 MIN_VOLUME_PACE = float(__import__('os').getenv('COMMODITY_MIN_VOLUME_PACE', '1.3'))
 
-# Choppy-market filter (15-Dec-2026): when the last CHOP_BARS closed 15m bars (about two days) are going nowhere (Choppiness Index at or
-# above CHOP_LEVEL, 61.8 as in the Index Breadth app), no call is shown. COMMODITY_CHOP_LEVEL=0 switches it off.
-CHOP_BARS = int(__import__("os").getenv("COMMODITY_CHOP_BARS", "100"))  # about two MCX trading days of 15m bars
-CHOP_LEVEL = float(__import__('os').getenv('COMMODITY_CHOP_LEVEL', '61.8'))
-
-
-def choppiness(highs, lows, closes, n: int = None):
-    """Choppiness Index over the last n closed bars (100 = fully sideways, low = trending); None if not computable."""
-    n = n or CHOP_BARS
-    if len(closes) < n + 1:
-        return None
-    h, l, c = highs[-n:], lows[-n:], closes[-n - 1:]
-    tr = sum(max(h[i] - l[i], abs(h[i] - c[i]), abs(l[i] - c[i])) for i in range(n))
-    span = float(max(h) - min(l))
-    if span <= 0 or tr <= 0:
-        return None
-    return float(100.0 * math.log10(tr / span) / math.log10(n))
-
 
 def split_forming_bar(df: pd.DataFrame):
     """Returns (closed_bars, forming_row_or_None, elapsed_fraction_of_forming_bar)."""
@@ -151,8 +133,6 @@ class CommodityLuxAlgoEngine:
         last_vol_ma = float(vol_mas[-1]) if not np.isnan(vol_mas[-1]) else 1.0
         last_ema20 = float(ema20s[-1])
         last_ema50 = float(ema50s[-1])
-        chop = choppiness(highs, lows, closes)
-        is_choppy = CHOP_LEVEL > 0 and chop is not None and chop >= CHOP_LEVEL
         raw_atr = float(rng_box["atr"] or (last_close * 0.005))
 
         # Live trigger: box, EMAs and average volume come from closed bars; the decision uses the
@@ -217,9 +197,6 @@ class CommodityLuxAlgoEngine:
         elif not session_info["is_open"]:
             directive = "STANDBY (MARKET CLOSED)"
             reason = session_info["guidance"]
-        elif is_choppy:
-            directive = "STANDBY (CHOPPY MARKET)"
-            reason = f"Choppy market: the last {CHOP_BARS} 15m candles are going nowhere (choppiness {chop:.0f}, limit {CHOP_LEVEL:.0f}). No calls until a trend forms."
         elif is_pre_ignition_long:
             directive = "WATCH (NEAR BOX TOP)"
             reason = f"Price ({last_close:,.1f}) is {dist_to_top_pct}% below the box top ({bx_top:,.1f}). Watch only - no trade until it breaks."
@@ -309,7 +286,6 @@ class CommodityLuxAlgoEngine:
             "range_box": {"live": box_live, "has_box": rng_box["has_box"], "age_bars": rng_box["age_bars"],
                           "atr_len_used": rng_box["atr_len_used"]},
             "vol_ratio": round(vol_ratio, 2),
-            "choppiness": round(chop, 1) if chop is not None else None,
             "confluence_score": total_score,
             "score_breakdown": {
                 "compression_pts": compression_pts,
