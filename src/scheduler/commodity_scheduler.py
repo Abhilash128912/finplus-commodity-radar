@@ -182,14 +182,14 @@ class CommodityScheduler:
                         send_pick(tpick, bar_key="trend " + ts["bar_time"].strftime("%Y-%m-%d %H:%M"))
                 except Exception as trend_err:
                     logger.debug(f"Trend test skipped for {symbol}: {trend_err}")
-                # TEST: Natural Gas 3-point paper trades - no range box, any hour (scorecard only, never the phone)
+                # TEST: 30-minute breakout paper trades, Natural Gas and Gold Petal (scorecard only, never the phone)
                 try:
-                    from src.analytics import natgas_scalp
-                    scalp = natgas_scalp.build(symbol, df, get_ist_now(), ind_quotes.get(symbol, {}), _contract_scrip(symbol))
-                    if scalp:
-                        send_pick(scalp[0], bar_key=scalp[1])
-                except Exception as scalp_err:
-                    logger.warning(f"NatGas 3-point test skipped: {scalp_err}")
+                    from src.analytics import breakout_test
+                    bt = breakout_test.run(self.feed, symbol, df, get_ist_now(), ind_quotes.get(symbol, {}), _contract_scrip(symbol))
+                    if bt:
+                        send_pick(bt[0], bar_key=bt[1])
+                except Exception as bt_err:
+                    logger.warning(f"Breakout test skipped for {symbol}: {type(bt_err).__name__}: {bt_err}")
             except Exception as e:
                 logger.error(f"Error during scan of {symbol}: {e}")
                 err_res = self.engine._empty_result(symbol, f"Scan error: {str(e)}")
