@@ -190,6 +190,14 @@ class CommodityScheduler:
                         send_pick(bt[0], bar_key=bt[1])
                 except Exception as bt_err:
                     logger.warning(f"Breakout test skipped for {symbol}: {type(bt_err).__name__}: {bt_err}")
+                # TEST: Crude BTST paper trade, decided ten minutes before the close (scorecard only, never the phone)
+                try:
+                    from src.analytics import crude_btst
+                    cb = crude_btst.run(self.feed, symbol, get_ist_now(), ind_quotes.get(symbol, {}), _contract_scrip(symbol))
+                    if cb:
+                        send_pick(cb[0], bar_key=cb[1])
+                except Exception as cb_err:
+                    logger.warning(f"Crude BTST test skipped: {type(cb_err).__name__}: {cb_err}")
             except Exception as e:
                 logger.error(f"Error during scan of {symbol}: {e}")
                 err_res = self.engine._empty_result(symbol, f"Scan error: {str(e)}")
