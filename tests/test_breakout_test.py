@@ -103,3 +103,15 @@ def test_weekend():
 def test_switch_off(monkeypatch):
     monkeypatch.setenv("MCX_BREAKOUT_TESTS", "0")
     assert pick() is None
+
+
+def test_crude_levels():
+    bars = five(7230.0, start=(19, 10))
+    bars[["Open", "High", "Low"]] = [7190.0, 7200.0, 7180.0]
+    p, _ = B.build("CRUDEOILM", trend(last=ts(19, 30)), bars, ts(19, 45).to_pydatetime(), {"ltp": 7232.0}, "MCX_3")
+    assert (p["symbol"], p["target"], p["stop_loss"], p["lot_size"]) == ("CRUDEOILM BREAKOUT-TEST", 7332.0, 7182.0, 10)
+
+
+@pytest.mark.parametrize("h,m,ok", [(18, 55, False), (19, 0, True), (20, 55, True), (21, 0, False)])
+def test_crude_hours(h, m, ok):
+    assert B.in_window("CRUDEOILM", ts(h, m).to_pydatetime()) is ok
