@@ -4,7 +4,7 @@ FinPlus+ Commodity Radar - Configuration & Contract Registry
 
 from typing import Dict, Any
 
-APP_NAME = "FinPlus+ MCX Commodity Radar"
+APP_NAME = "Crestora MCX Commodity Radar"
 APP_CODE = "APP-03"
 SERVER_PORT = 8002
 SERVER_HOST = "127.0.0.1"
