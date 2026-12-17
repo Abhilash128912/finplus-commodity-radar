@@ -1,9 +1,18 @@
 # 📝 CHANGELOG - FinPlus+ MCX Commodity Radar (APP-03)
 
+### [2026-12-17] — Breakouts wait for a confirming 15-minute candle
+- A live breakout no longer sends a pick to the Journal at once. It is marked "waiting for confirmation".
+- The breakout candle must close beyond the box, and the next 15-minute candle must close in the same direction (green for a buy, red for a sell) and open at or beyond the breakout candle's close. Otherwise the pick is cancelled.
+- Entry is the confirming candle's close; stop and target use the same rule as before. Waiting, confirmed and cancelled are logged.
+- COMMODITY_CONFIRM_LEVEL=high compares with the breakout candle's high (low for a sell) instead of its close.
+- The 5-minute breakout tests, the trend test and the Crude BTST test are unchanged.
+
 ### [2026-12-16] — Choppy-market filter removed
 - The choppy-market filter does not apply to commodities and is removed. The 1.3x volume filter stays.
 
-### [2026-12-15] — Fresh start
+### [2026-12-15] — Fresh start
+
+
 - Volume filter raised from 1.0x to 1.3x the 20-bar average for a live breakout (COMMODITY_MIN_VOLUME_PACE changes it).
 - New look: the same warm dark "ledger" theme as the Crestora Desk (IBM Plex fonts, one brass accent, green/red only for gain/loss). Colours and fonts only; no logic changed.
 - Phone messages: direct posts to ntfy.sh and Pushover from this app are dropped (alert guard). Only the Trading Journal messages the phone, and it passes only Swing messages and its own Commodities, BTST and Swing trade alerts. Set PHONE_ALERTS_FROM_APP=1 to switch the guard off.

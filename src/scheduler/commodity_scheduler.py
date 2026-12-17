@@ -17,6 +17,7 @@ from src.analytics.session_clock import MCXSessionClock
 from src.analytics.eia_calendar_shield import EIACalendarShield
 from src.notifications.journal_sender import send_pick
 from src.analytics.book_queue import add_to_reason
+from src.analytics.candle_confirm import CandleConfirm
 from src.utils.time_and_logger import setup_logger, get_utc_iso, get_ist_now
 
 logger = setup_logger("CommodityScheduler")
@@ -81,7 +82,8 @@ class CommodityScheduler:
         self.feed = CommodityMarketFeed(cache_ttl_seconds=60)
         self.ind_feed = INDMoneyCommodityFeed(cache_ttl_seconds=3)
         self.engine = CommodityLuxAlgoEngine()
-        self.hold = HoldConfirm()
+        self.hold = HoldConfirm()   # no longer used for picks (kept for its tests); see CandleConfirm
+        self.confirm = CandleConfirm()
         
         self.latest_scan_results: Dict[str, Any] = {}
         self.last_scan_time_utc: str = ""
@@ -161,15 +163,15 @@ class CommodityScheduler:
                 
                 # Confirmed breakouts only go to the Journal (the paper trader), and only in the US
                 # session window (the app's own trade window; Asian morning / late session = no new entries).
-                if session_info.get("trade_permission"):
-                    pick = build_journal_pick(symbol, analysis, ind_quotes.get(symbol, {}))
-                    if not pick:
-                        self.hold.reset(symbol)  # breakout gone: hold check starts again
-                    elif not self.hold.confirm(symbol, pick["direction"]):
-                        pick = None  # first sighting: must still hold on the next scan (~1 min)
-                    if pick:
-                        now = get_ist_now()
-                        send_pick(add_to_reason(pick, ind_quotes.get(symbol)), bar_key=now.strftime("%Y-%m-%d ") + f"{now.hour:02d}:{now.minute // 15 * 15:02d}")
+                # Since 17-Dec-2026 a live breakout only starts a wait: the breakout candle must close beyond the box
+                # and the next 15m candle must confirm it (src/analytics/candle_confirm.py). Entry = that candle's close.
+                pick = build_journal_pick(symbol, analysis, ind_quotes.get(symbol, {})) if session_info.get("trade_permission") else None
+                confirmed, note = self.confirm.update(symbol, pick, analysis, df, get_ist_now(),
+                                                      allow_entry=bool(session_info.get("trade_permission")))
+                analysis["confirmation"] = self.confirm.status(symbol)
+                if confirmed:
+                    bar_key = confirmed.pop("_bar_key")
+                    send_pick(add_to_reason(confirmed, ind_quotes.get(symbol)), bar_key=bar_key)
                 # TEST: trend-continuation pullback (scorecard only, never the phone). Own window 12:00-22:30.
                 try:
                     from src.analytics import trend_signal
