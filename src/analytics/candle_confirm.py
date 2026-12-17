@@ -9,14 +9,14 @@ Commodities sit in a range most of the time, so a live breakout alone no longer 
        If it closes back inside the box, the pick is cancelled.
     3. The NEXT 15-minute candle must close in the same direction and must open from the breakout candle's
        level:
-           LONG : green candle (close > open) that opens at or above the breakout candle's close
-           SHORT: red candle (close < open) that opens at or below the breakout candle's close
+           LONG : green candle (close > open) that opens at or above the breakout candle's high
+           SHORT: red candle (close < open) that opens at or below the breakout candle's low
        Otherwise the pick is cancelled.
     4. Only then is the pick sent to the Journal, with entry = the confirming candle's close. Stop and target use
        the same rule as before (stop at the box midline, capped at MAX_STOP_LOSS_PCT, else 0.8%; target 1.5R).
 
-COMMODITY_CONFIRM_LEVEL=close (default) compares the confirming candle's open with the breakout candle's CLOSE.
-COMMODITY_CONFIRM_LEVEL=high compares it with the breakout candle's HIGH (LONG) / LOW (SHORT) instead.
+The confirming candle must open at or beyond the breakout candle's HIGH (LONG) / LOW (SHORT) - chosen 17 Dec 2026.
+COMMODITY_CONFIRM_LEVEL=close compares with the breakout candle's CLOSE instead.
 
 A candle counts as closed only when the broker already shows the candle after it, or two minutes after its
 close time (the candle download is cached for up to a minute, so an older copy could still show it unfinished).
@@ -40,8 +40,8 @@ GIVE_UP = pd.Timedelta(minutes=15)    # no candle data this long after it should
 
 
 def confirm_level() -> str:
-    lvl = os.getenv("COMMODITY_CONFIRM_LEVEL", "close").strip().lower()
-    return "high" if lvl in ("high", "high_low", "extreme") else "close"
+    lvl = os.getenv("COMMODITY_CONFIRM_LEVEL", "high").strip().lower()
+    return "close" if lvl == "close" else "high"
 
 
 def stop_and_target(direction: str, entry: float, box_mid: Optional[float]) -> Tuple[float, float]:

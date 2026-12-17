@@ -47,7 +47,7 @@ def run_long(confirm_row, level=None, monkeypatch=None):
 
 
 def test_confirmed_long_enters_at_confirmation_close():
-    out, note = run_long(("19:45", 12620, 12650, 12618, 12645))
+    out, note = run_long(("19:45", 12626, 12650, 12624, 12645))
     assert note.startswith("CONFIRMED LONG")
     assert out["entry"] == 12645 and out["direction"] == "LONG"
     assert out["stop_loss"] < 12645 < out["target"]
@@ -59,16 +59,18 @@ def test_long_cancelled_when_confirmation_candle_is_red():
     assert out is None and note.startswith("CANCELLED") and "not green" in note
 
 
-def test_long_cancelled_when_confirmation_opens_below_breakout_close():
-    out, note = run_long(("19:45", 12615, 12650, 12612, 12645))
-    assert out is None and "opened at 12615.0, below the breakout candle's close 12620.0" in note
-
-
-def test_high_level_option(monkeypatch):
-    monkeypatch.setenv("COMMODITY_CONFIRM_LEVEL", "high")
+def test_long_cancelled_when_confirmation_opens_below_breakout_high():
     # opens at 12622: above the breakout close (12620) but below its high (12625)
     out, note = run_long(("19:45", 12622, 12650, 12620, 12645))
-    assert out is None and "below the breakout candle's high 12625.0" in note
+    assert out is None and "opened at 12622.0, below the breakout candle's high 12625.0" in note
+
+
+def test_close_level_option(monkeypatch):
+    monkeypatch.setenv("COMMODITY_CONFIRM_LEVEL", "close")
+    out, note = run_long(("19:45", 12622, 12650, 12620, 12645))     # at/above the close is enough
+    assert note.startswith("CONFIRMED LONG") and out["entry"] == 12645
+    out, note = run_long(("19:45", 12615, 12650, 12612, 12645))
+    assert out is None and "below the breakout candle's close 12620.0" in note
 
 
 def test_confirmed_short():
@@ -76,20 +78,20 @@ def test_confirmed_short():
     df = candles([("14:00", 12520, 12525, 12505, 12510), ("14:15", 12510, 12512, 12490, 12495)])
     assert c.update("GOLDPETAL", pick("SHORT", 12495), BOX, df, t("14:17"))[0] is None
     df = candles([("14:00", 12520, 12525, 12505, 12510), ("14:15", 12510, 12512, 12470, 12480),
-                  ("14:30", 12478, 12480, 12450, 12455)])
+                  ("14:30", 12468, 12470, 12450, 12455)])
     out, note = c.update("GOLDPETAL", None, BOX, df, t("14:47", 30))   # 14:30 closed 2+ min ago, no later candle
     assert note.startswith("CONFIRMED SHORT") and out["entry"] == 12455
     assert out["target"] < 12455 < out["stop_loss"]
 
 
-def test_short_cancelled_when_confirmation_opens_above_breakout_close():
+def test_short_cancelled_when_confirmation_opens_above_breakout_low():
     c = CandleConfirm()
     df = candles([("14:15", 12510, 12512, 12490, 12495)])
     c.update("GOLDPETAL", pick("SHORT", 12495), BOX, df, t("14:17"))
     df = candles([("14:15", 12510, 12512, 12470, 12480), ("14:30", 12485, 12488, 12450, 12455),
                   ("14:45", 12455, 12456, 12454, 12455)])
     out, note = c.update("GOLDPETAL", None, BOX, df, t("14:46"))
-    assert out is None and "above the breakout candle's close 12480.0" in note
+    assert out is None and "above the breakout candle's low 12470.0" in note
 
 
 def test_breakout_candle_closing_back_inside_box_cancels():
@@ -119,7 +121,7 @@ def test_confirmed_outside_trade_window_is_not_sent():
     c = CandleConfirm()
     df = candles([("19:30", 12590, 12612, 12588, 12610)])
     c.update("GOLDPETAL", pick("LONG", 12610), BOX, df, t("19:39"))
-    df = candles([("19:30", 12590, 12625, 12588, 12620), ("19:45", 12620, 12650, 12618, 12645),
+    df = candles([("19:30", 12590, 12625, 12588, 12620), ("19:45", 12626, 12650, 12624, 12645),
                   ("20:00", 12645, 12646, 12644, 12645)])
     out, note = c.update("GOLDPETAL", None, BOX, df, t("20:01"), allow_entry=False)
     assert out is None and "outside the radar's trade window" in note

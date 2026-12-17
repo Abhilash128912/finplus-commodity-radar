@@ -2,9 +2,9 @@
 
 ### [2026-12-17] — Breakouts wait for a confirming 15-minute candle
 - A live breakout no longer sends a pick to the Journal at once. It is marked "waiting for confirmation".
-- The breakout candle must close beyond the box, and the next 15-minute candle must close in the same direction (green for a buy, red for a sell) and open at or beyond the breakout candle's close. Otherwise the pick is cancelled.
+- The breakout candle must close beyond the box, and the next 15-minute candle must close in the same direction (green for a buy, red for a sell) and open at or above the breakout candle's high (at or below its low for a sell). Otherwise the pick is cancelled.
 - Entry is the confirming candle's close; stop and target use the same rule as before. Waiting, confirmed and cancelled are logged.
-- COMMODITY_CONFIRM_LEVEL=high compares with the breakout candle's high (low for a sell) instead of its close.
+- COMMODITY_CONFIRM_LEVEL=close compares with the breakout candle's close instead of its high / low.
 - The 5-minute breakout tests, the trend test and the Crude BTST test are unchanged.
 
 ### [2026-12-16] — Choppy-market filter removed
