@@ -16,6 +16,7 @@ from src.analytics.commodity_priority_engine import CommodityPriorityEngine
 from src.analytics.session_clock import MCXSessionClock
 from src.analytics.eia_calendar_shield import EIACalendarShield
 from src.notifications.journal_sender import send_pick
+from src.analytics.book_queue import add_to_reason
 from src.utils.time_and_logger import setup_logger, get_utc_iso, get_ist_now
 
 logger = setup_logger("CommodityScheduler")
@@ -168,7 +169,7 @@ class CommodityScheduler:
                         pick = None  # first sighting: must still hold on the next scan (~1 min)
                     if pick:
                         now = get_ist_now()
-                        send_pick(pick, bar_key=now.strftime("%Y-%m-%d ") + f"{now.hour:02d}:{now.minute // 15 * 15:02d}")
+                        send_pick(add_to_reason(pick, ind_quotes.get(symbol)), bar_key=now.strftime("%Y-%m-%d ") + f"{now.hour:02d}:{now.minute // 15 * 15:02d}")
                 # TEST: trend-continuation pullback (scorecard only, never the phone). Own window 12:00-22:30.
                 try:
                     from src.analytics import trend_signal
@@ -179,7 +180,7 @@ class CommodityScheduler:
                                               if ts else None)
                     if ts:
                         tpick = trend_signal.journal_pick(symbol, ts, ind_quotes.get(symbol, {}), _contract_scrip(symbol))
-                        send_pick(tpick, bar_key="trend " + ts["bar_time"].strftime("%Y-%m-%d %H:%M"))
+                        send_pick(add_to_reason(tpick, ind_quotes.get(symbol)), bar_key="trend " + ts["bar_time"].strftime("%Y-%m-%d %H:%M"))
                 except Exception as trend_err:
                     logger.debug(f"Trend test skipped for {symbol}: {trend_err}")
                 # TEST: 30-minute breakout paper trades, Natural Gas and Gold Petal (scorecard only, never the phone)
@@ -187,7 +188,7 @@ class CommodityScheduler:
                     from src.analytics import breakout_test
                     bt = breakout_test.run(self.feed, symbol, df, get_ist_now(), ind_quotes.get(symbol, {}), _contract_scrip(symbol))
                     if bt:
-                        send_pick(bt[0], bar_key=bt[1])
+                        send_pick(add_to_reason(bt[0], ind_quotes.get(symbol)), bar_key=bt[1])
                 except Exception as bt_err:
                     logger.warning(f"Breakout test skipped for {symbol}: {type(bt_err).__name__}: {bt_err}")
                 # TEST: Crude BTST paper trade, decided ten minutes before the close (scorecard only, never the phone)
@@ -195,7 +196,7 @@ class CommodityScheduler:
                     from src.analytics import crude_btst
                     cb = crude_btst.run(self.feed, symbol, get_ist_now(), ind_quotes.get(symbol, {}), _contract_scrip(symbol))
                     if cb:
-                        send_pick(cb[0], bar_key=cb[1])
+                        send_pick(add_to_reason(cb[0], ind_quotes.get(symbol)), bar_key=cb[1])
                 except Exception as cb_err:
                     logger.warning(f"Crude BTST test skipped: {type(cb_err).__name__}: {cb_err}")
             except Exception as e:

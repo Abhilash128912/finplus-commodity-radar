@@ -24,6 +24,7 @@ from datetime import datetime
 # Import INDstocks authentication client from finplus_core
 from finplus_core.auth import INDMoneyAuthClient
 from src.utils.time_and_logger import setup_logger
+from src.analytics import book_queue
 
 logger = setup_logger("INDMoneyCommodityFeed")
 
@@ -210,7 +211,8 @@ class INDMoneyCommodityFeed:
                 "volume": int(q.get("volume") or 0),
                 "lot_size": meta["lot_size"],
                 "rupee_multiplier": meta["rupee_multiplier"],
-                "source": "INDstocks MCX API"
+                "source": "INDstocks MCX API",
+                **book_queue.from_quote(q, scrip),   # buyer / seller queue, recorded on each call
             }
 
         if formatted:
