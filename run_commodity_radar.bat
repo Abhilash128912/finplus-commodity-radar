@@ -1,7 +1,7 @@
 @echo off
-title FinPlus+ MCX Commodity Radar (Port 8002)
+title Crestora MCX Commodity Radar (Port 8002)
 echo =========================================================================
-echo    FINPLUS+ MCX COMMODITY RADAR (APP-03)
+echo    CRESTORA MCX COMMODITY RADAR (APP-03)
 echo    Natural Gas Mini - Crude Oil Mini - Gold Petal
 echo    Port: 8002   Trade alerts: Journal - ntfy Finplus-Trades
 echo =========================================================================
