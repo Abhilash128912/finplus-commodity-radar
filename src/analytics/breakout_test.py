@@ -7,7 +7,7 @@ A closed 5-minute candle that closes beyond the high (low) of the previous 30 mi
     Natural Gas Mini  12:00-14:00 and 17:00-19:00 IST   target 5   stop 4   (1 lot)
     Gold Petal        14:00-17:00 IST                   target 166 stop 95  (Journal sizes it at ~10 lots)
     Crude Oil Mini    19:00-21:00 IST                   target 100 stop 50  (1 lot; added 16 Dec, review mid-January.
-                      7 Oct - 15 Dec backtest: 53 trades, +Rs 4,755. Runs next to the crude BTST test)
+                      7 Oct - 15 Dec backtest: 53 trades, +Rs 4,755. Runs next to the crude EMA cross test)
 Sent to the Journal as scorecard tests under their own symbols (fixed stop and target there), score far below the
 phone bar. Set MCX_BREAKOUT_TESTS=0 to switch both off.
 """

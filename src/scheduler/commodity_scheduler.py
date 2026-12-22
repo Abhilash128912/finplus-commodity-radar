@@ -193,14 +193,15 @@ class CommodityScheduler:
                         send_pick(add_to_reason(bt[0], ind_quotes.get(symbol)), bar_key=bt[1])
                 except Exception as bt_err:
                     logger.warning(f"Breakout test skipped for {symbol}: {type(bt_err).__name__}: {bt_err}")
-                # TEST: Crude BTST paper trade, decided ten minutes before the close (scorecard only, never the phone)
+                # TEST: Crude 20/50 EMA cross on 30-minute candles, held until the reverse cross (scorecard only)
                 try:
-                    from src.analytics import crude_btst
-                    cb = crude_btst.run(self.feed, symbol, get_ist_now(), ind_quotes.get(symbol, {}), _contract_scrip(symbol))
-                    if cb:
-                        send_pick(add_to_reason(cb[0], ind_quotes.get(symbol)), bar_key=cb[1])
-                except Exception as cb_err:
-                    logger.warning(f"Crude BTST test skipped: {type(cb_err).__name__}: {cb_err}")
+                    from src.analytics import crude_ema_cross
+                    from src.feeds.indmoney_commodity_feed import ACTIVE_MCX_CONTRACTS
+                    ec = crude_ema_cross.run(symbol, df, get_ist_now(), ind_quotes.get(symbol, {}), ACTIVE_MCX_CONTRACTS.get(symbol) or {})
+                    if ec:
+                        send_pick(add_to_reason(ec[0], ind_quotes.get(symbol)), bar_key=ec[1])
+                except Exception as ec_err:
+                    logger.warning(f"Crude EMA cross test skipped: {type(ec_err).__name__}: {ec_err}")
             except Exception as e:
                 logger.error(f"Error during scan of {symbol}: {e}")
                 err_res = self.engine._empty_result(symbol, f"Scan error: {str(e)}")
