@@ -3,7 +3,7 @@ Crude Oil Mini 20/50 EMA cross PAPER TEST (added 22 Dec 2026; replaces the 11:45
 
 On closed 30-minute candles: 20 EMA crosses above the 50 EMA -> buy, crosses below -> sell. The Journal holds the
 trade until the opposite cross, overnight if needed, and closes it when this app moves to the next contract.
-The stop sent here is 2% away and only sizes the trade: the Journal ignores it unless INBOX_EMA_SAFETY_STOP=1 there.
+A fixed 2% safety stop backs up the reverse cross (INBOX_EMA_SAFETY_STOP=0 in the Journal switches it off).
 Backtest 4 - 22 Dec 2026 (all the history saved): 5 trades, 2 won, about +Rs 6,900 after costs. Far too few to judge.
 Set MCX_CRUDE_EMA_TEST=0 to switch it off.
 """

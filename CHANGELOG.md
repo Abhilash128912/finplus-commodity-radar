@@ -2,7 +2,7 @@
 
 ### [2026-12-22] — Crude EMA cross replaces the Crude BTST test
 - The 11:45 PM Crude BTST entry (sell below / buy above the 20-day average, 3% stop, out the next night) is removed: four paper trades, all sells in a rising market, all lost (Rs 5,180 before charges).
-- New paper test `CRUDEOILM EMA-TEST`: on closed 30-minute candles, buy when the 20 EMA crosses above the 50 EMA, sell when it crosses below. The Journal exits on the reverse cross. MCX_CRUDE_EMA_TEST=0 switches it off.
+- New paper test `CRUDEOILM EMA-TEST`: on closed 30-minute candles, buy when the 20 EMA crosses above the 50 EMA, sell when it crosses below. The Journal exits on the reverse cross, or at a 2% safety stop. MCX_CRUDE_EMA_TEST=0 switches it off.
 - The breakout and trend tests are unchanged.
 
 ### [2026-12-17] — Breakouts wait for a confirming 15-minute candle
