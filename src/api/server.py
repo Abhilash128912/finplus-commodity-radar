@@ -95,6 +95,16 @@ def serve_floater():
         return FileResponse(floater_path)
     return JSONResponse({"status": "ready", "message": "Frontend floater.html initializing..."})
 
+def _price_age(sched) -> Dict[str, Any]:
+    """When the broker last gave a price. Older than 2 minutes (or never) = stale."""
+    at = float(getattr(getattr(sched, "ind_feed", None), "_cache_time", 0.0) or 0.0)
+    if not at:
+        return {"prices_as_of": None, "prices_stale": True}
+    from datetime import datetime, timedelta, timezone
+    ist = datetime.fromtimestamp(at, timezone(timedelta(hours=5, minutes=30)))
+    return {"prices_as_of": ist.strftime("%d %b %I:%M:%S %p IST"), "prices_stale": time.time() - at > 120}
+
+
 @app.get("/api/status")
 def get_system_status() -> Dict[str, Any]:
     session = MCXSessionClock.get_session_info()
@@ -123,6 +133,8 @@ def get_system_status() -> Dict[str, Any]:
         "exchange_session": session["phase_label"],
         "exchange_open": session["is_open"],
         "gateway_status": gateway_status,
+        "contracts_source": getattr(getattr(sched, "ind_feed", None), "contracts_source", "NO DATA"),
+        **_price_age(sched),
         "utc_time": get_utc_iso(),
         "ist_time": get_ist_now().strftime("%I:%M:%S %p IST"),
         "trade_alerts": "Journal -> Pushover (score 90+)"
@@ -146,7 +158,7 @@ def get_live_quotes() -> Dict[str, Any]:
     if sched is None:
         raise HTTPException(status_code=503, detail="Scheduler unavailable")
     q = sched.ind_feed.fetch_live_quotes(max_age_seconds=3)
-    return {"ist_time": get_ist_now().strftime("%I:%M:%S %p IST"),
+    return {"ist_time": get_ist_now().strftime("%I:%M:%S %p IST"), **_price_age(sched),
             "quotes": {k: {"ltp": v.get("ltp"), "change_pct": v.get("change_pct")} for k, v in (q or {}).items()}}
 
 

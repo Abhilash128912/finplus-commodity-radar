@@ -1,5 +1,13 @@
 # 📝 CHANGELOG - FinPlus+ MCX Commodity Radar (APP-03)
 
+### [2026-12-26] — No made-up numbers (Abhilash's OK of 26-Dec)
+- The gateway line shows the real broker connection and the time of the last price; older than 2 minutes reads STALE.
+- A missing price, average, range, day high, low or change reads NO DATA. It is no longer 0 or a copy of the last price.
+- Margins read NO DATA: the old figures were typed in by hand. EIA, session and option labels stay blank until the real status arrives.
+- When the broker's contract list fails, the last real list is kept and the broker is asked again after 10 minutes. The old saved copy is used only if there is nothing else, and the page says so.
+- Win rate claims from small tests are removed.
+- New test file tests/test_no_made_up_numbers.py. Backup: branch backup/before-no-made-up-numbers-2026-12-26.
+
 ### [2026-12-22] — Crude EMA cross replaces the Crude BTST test
 - The 11:45 PM Crude BTST entry (sell below / buy above the 20-day average, 3% stop, out the next night) is removed: four paper trades, all sells in a rising market, all lost (Rs 5,180 before charges).
 - New paper test `CRUDEOILM EMA-TEST`: on closed 30-minute candles, buy when the 20 EMA crosses above the 50 EMA, sell when it crosses below. The Journal exits on the reverse cross, or at a 2% safety stop. MCX_CRUDE_EMA_TEST=0 switches it off.
@@ -26,7 +34,7 @@
 * **Author:** Abhilash Babu / Antigravity AI
 * **Scope:**
   * Created dedicated quantitative MCX commodity radar for Natural Gas Mini, Crude Oil Mini, and Gold Petal.
-  * Implemented 15m LuxAlgo Range Compression + 20/50 EMA Trend Gate (Filter A) yielding backtested 64.4% win rate on Crude, 65.4% on Natgas, and 66.0% on Gold Petal during the US Prime Window.
+  * Implemented 15m LuxAlgo Range Compression + 20/50 EMA Trend Gate (Filter A) . (Win rates of 64.4%, 65.4% and 66.0% were claimed here: UNPROVEN, no saved test result was found.)
   * Built `EIACalendarShield` protecting against weekly inventory volatility spikes on Wednesdays and Thursdays at 8:00 PM IST.
   * Built `MCXSessionClock` tracking 14-hour MCX trading phases and enforcing mandatory 23:15 IST intraday square-off.
   * Built dark glassmorphic web cockpit on port `:8002` and Desktop Floater HUD.

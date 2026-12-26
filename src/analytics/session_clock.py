@@ -120,7 +120,7 @@ class MCXSessionClock:
                 "phase_label": "🔥 US SESSION PRIME IGNITION",
                 "trade_permission": True,
                 "badge_class": "bg-emerald-950 text-emerald-300 border-emerald-500/50",
-                "guidance": "NYMEX & COMEX open. Trading window (6-week replay: 5 calls, 60% won at 1R).",
+                "guidance": "NYMEX & COMEX open. Trading window.",
                 "ist_time": now_dt.strftime("%I:%M:%S %p IST")
             }
             
@@ -134,7 +134,7 @@ class MCXSessionClock:
                 "phase_label": "🌍 EUROPE SESSION (TRADING)",
                 "trade_permission": True,
                 "badge_class": "bg-emerald-950 text-emerald-300 border-emerald-500/50",
-                "guidance": "Europe session. Best window in the 6-week replay of our rules. New trades allowed.",
+                "guidance": "Europe session. New trades allowed.",
                 "ist_time": now_dt.strftime("%I:%M:%S %p IST")
             }
 
@@ -146,7 +146,7 @@ class MCXSessionClock:
                 "phase_label": "📦 PRE-US COMPRESSION",
                 "trade_permission": False,
                 "badge_class": "bg-amber-950 text-amber-300 border-amber-500/50",
-                "guidance": "Afternoon: our rules lost money in this window in the 6-week replay (5 calls, 1 won). No new trades until 17:00.",
+                "guidance": "Afternoon: no new trades until 17:00.",
                 "ist_time": now_dt.strftime("%I:%M:%S %p IST")
             }
             
@@ -169,7 +169,7 @@ class MCXSessionClock:
             "phase_label": "☕ ASIAN SESSION (STANDBY)",
             "trade_permission": False,
             "badge_class": "bg-slate-800 text-slate-300 border-slate-700",
-            "guidance": "Morning: our rules lost money here in the 6-week replay (2 calls, both lost). No new trades until 17:00.",
+            "guidance": "Morning: no new trades until 17:00.",
             "ist_time": now_dt.strftime("%I:%M:%S %p IST")
         }
 

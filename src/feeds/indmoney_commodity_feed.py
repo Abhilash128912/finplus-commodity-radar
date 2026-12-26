@@ -63,6 +63,16 @@ ACTIVE_MCX_CONTRACTS = {
 }
 
 ROLL_DAYS_BEFORE_EXPIRY = 3
+PRICE_STALE_SECONDS = 120
+
+
+def _real(v: Any, zero_ok: bool = False) -> Optional[float]:
+    """The broker's figure, or None when it sent nothing. Never another figure in its place."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return f if zero_ok or f > 0 else None
 
 
 class INDMoneyCommodityFeed:
@@ -78,6 +88,8 @@ class INDMoneyCommodityFeed:
         self._broker_cooldown_until: float = 0.0
         self._instruments_df: Optional[pd.DataFrame] = None
         self._instruments_date: Optional[str] = None
+        self._instruments_retry_at: float = 0.0
+        self.contracts_source: str = "NO DATA"
         self.refresh_instruments()
 
     def refresh_instruments(self) -> None:
@@ -85,19 +97,24 @@ class INDMoneyCommodityFeed:
         today = time.strftime("%Y-%m-%d")
         if self._instruments_date == today and self._instruments_df is not None:
             return
-        df = None
+        if time.time() < self._instruments_retry_at:
+            return
+        df, fresh = None, False
         try:
             headers = self.auth_client.get_auth_headers()
             resp = requests.get(f"{self.BASE_URL}{self.INSTRUMENTS_ENDPOINT}", headers=headers, timeout=45)
             if resp.status_code == 200 and len(resp.content) > 1000:
                 import io
-                df = pd.read_csv(io.BytesIO(resp.content), low_memory=False)
+                df, fresh = pd.read_csv(io.BytesIO(resp.content), low_memory=False), True
                 logger.info(f"Downloaded today's MCX contract list ({len(df)} rows).")
             else:
                 logger.warning(f"MCX contract list download HTTP {resp.status_code}; using bundled copy.")
         except Exception as e:
             logger.warning(f"MCX contract list download failed ({type(e).__name__}); using bundled copy.")
         if df is None:
+            self._instruments_retry_at = time.time() + 600  # ask the broker again in 10 minutes
+            if self._instruments_df is not None:
+                return  # the last real list is better than the bundled copy
             dump_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "mcx_instruments_sample.txt")
             if os.path.exists(dump_path):
                 try:
@@ -106,7 +123,9 @@ class INDMoneyCommodityFeed:
                     logger.warning(f"Could not load bundled MCX list: {e}")
         if df is not None and not df.empty:
             self._instruments_df = df
-            self._instruments_date = today
+            if fresh:
+                self._instruments_date = today
+            self.contracts_source = f"INDstocks list of {today}" if fresh else "old saved copy, not today's list"
             self._resolve_active_front_month_contracts()
 
     def _resolve_active_front_month_contracts(self) -> None:
@@ -195,6 +214,10 @@ class INDMoneyCommodityFeed:
                     logger.warning(f"No live price for {symbol} ({scrip}) in broker response")
                 continue
             meta = ACTIVE_MCX_CONTRACTS[symbol]
+            prev = _real(q.get("prev_close"))
+            chg = _real(q.get("day_change_percentage"), zero_ok=True)
+            if chg is None and prev:   # the broker leaves a zero out; work it out from two real prices
+                chg = round((ltp / prev - 1) * 100, 2)
             formatted[symbol] = {
                 "symbol": symbol,
                 "display_name": meta["display_name"],
@@ -202,11 +225,11 @@ class INDMoneyCommodityFeed:
                 "security_id": meta["security_id"],
                 "scrip_code": scrip,
                 "ltp": ltp,
-                "high": float(q.get("day_high") or ltp),
-                "low": float(q.get("day_low") or ltp),
-                "open": float(q.get("day_open") or ltp),
-                "prev_close": float(q.get("prev_close") or ltp),
-                "change_pct": float(q.get("day_change_percentage") or 0.0),
+                "high": _real(q.get("day_high")),
+                "low": _real(q.get("day_low")),
+                "open": _real(q.get("day_open")),
+                "prev_close": prev,
+                "change_pct": chg,
                 "open_interest": int(q.get("open_interest") or 0),
                 "volume": int(q.get("volume") or 0),
                 "lot_size": meta["lot_size"],

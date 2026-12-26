@@ -10,7 +10,7 @@ from datetime import datetime
 
 from config.settings import COMMODITY_SPECS
 from src.feeds.commodity_feed import CommodityMarketFeed
-from src.feeds.indmoney_commodity_feed import INDMoneyCommodityFeed
+from src.feeds.indmoney_commodity_feed import INDMoneyCommodityFeed, PRICE_STALE_SECONDS
 from src.analytics.commodity_luxalgo_engine import CommodityLuxAlgoEngine
 from src.analytics.commodity_priority_engine import CommodityPriorityEngine
 from src.analytics.session_clock import MCXSessionClock
@@ -107,6 +107,8 @@ class CommodityScheduler:
         session_info = MCXSessionClock.get_session_info()
         self.ind_feed.refresh_instruments()  # once a day: today's contracts + roll
         ind_quotes = self.ind_feed.fetch_live_quotes()
+        if time.time() - self.ind_feed._cache_time > PRICE_STALE_SECONDS:
+            ind_quotes = {}  # older than 2 minutes: NO DATA, an old price is never traded as a live one
         
         for symbol in COMMODITY_SPECS.keys():
             try:

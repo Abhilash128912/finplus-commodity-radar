@@ -136,8 +136,8 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
 
       <!-- Gateway Status -->
       <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-800 px-3 py-1.5 rounded-xl text-xs mono">
-        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 pulse-dot" id="gateway-dot"></span>
-        <span class="text-slate-300 font-semibold" id="gateway-text">GATEWAY: ONLINE</span>
+        <span class="w-2.5 h-2.5 rounded-full bg-slate-500" id="gateway-dot"></span>
+        <span class="text-slate-300 font-semibold" id="gateway-text">GATEWAY: --</span>
         <span class="text-slate-500">|</span>
         <span class="text-amber-400 font-bold" id="live-ist-clock">--:--:-- IST</span>
       </div>
@@ -180,13 +180,13 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
         <!-- Crude EIA Status -->
         <div class="flex items-center gap-2 bg-slate-900/90 px-3 py-1.5 rounded-xl border border-slate-800" id="crude-eia-pill">
           <span class="text-slate-400">🛢️ EIA Crude:</span>
-          <span class="text-emerald-400 font-semibold" id="crude-eia-text">Clear</span>
+          <span class="text-slate-300 font-semibold" id="crude-eia-text">--</span>
         </div>
 
         <!-- NatGas EIA Status -->
         <div class="flex items-center gap-2 bg-slate-900/90 px-3 py-1.5 rounded-xl border border-slate-800" id="natgas-eia-pill">
           <span class="text-slate-400">⚡ EIA NatGas:</span>
-          <span class="text-emerald-400 font-semibold" id="natgas-eia-text">Clear</span>
+          <span class="text-slate-300 font-semibold" id="natgas-eia-text">--</span>
         </div>
 
         <!-- US Trading Window Status -->
@@ -246,7 +246,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
           <div class="bg-slate-900/90 rounded-2xl p-4 border border-amber-500/40 flex-1 min-w-[250px] shadow-lg shadow-amber-500/5">
             <div class="text-[10px] mono text-amber-300 font-bold uppercase tracking-wider mb-1 flex items-center justify-between">
               <span>OPTION DIRECTIVE (CE / PE)</span>
-              <span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-950 text-amber-400 border border-amber-500/30">CONFIRMED</span>
+              <span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-950 text-amber-400 border border-amber-500/30" id="priority-option-state">--</span>
             </div>
             <div class="text-sm font-extrabold mono py-1.5 px-2.5 rounded-xl text-center" id="priority-option-badge">
               --
@@ -298,7 +298,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
               </div>
             </div>
             <div class="text-right">
-              <span class="text-xs px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 mono" id="crude-margin">Margin: ~₹22K</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 mono" id="crude-margin">Margin: NO DATA</span>
             </div>
           </div>
 
@@ -397,7 +397,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
               </div>
             </div>
             <div class="text-right">
-              <span class="text-xs px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 mono" id="natgas-margin">Margin: ~₹28K</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 mono" id="natgas-margin">Margin: NO DATA</span>
             </div>
           </div>
 
@@ -496,7 +496,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
               </div>
             </div>
             <div class="text-right">
-              <span class="text-xs px-2 py-0.5 rounded bg-yellow-950/80 border border-yellow-500/40 text-yellow-300 mono" id="gold-margin">Margin: ~₹1K</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-yellow-950/80 border border-yellow-500/40 text-yellow-300 mono" id="gold-margin">Margin: NO DATA</span>
             </div>
           </div>
 
@@ -601,17 +601,17 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
         <div class="bg-slate-900/80 px-3 py-2 rounded-xl border border-slate-800">
           <div class="text-amber-400 font-bold">CRUDE MINI</div>
           <div class="text-slate-400 text-[10px] mt-0.5">1 Lot = 10 Bbl</div>
-          <div class="text-slate-300 font-semibold text-[11px]">~₹22K Margin</div>
+          <div class="text-slate-300 font-semibold text-[11px]">Margin: NO DATA</div>
         </div>
         <div class="bg-slate-900/80 px-3 py-2 rounded-xl border border-slate-800">
           <div class="text-cyan-400 font-bold">NATGAS MINI</div>
           <div class="text-slate-400 text-[10px] mt-0.5">1 Lot = 250 mmBtu</div>
-          <div class="text-slate-300 font-semibold text-[11px]">~₹28K Margin</div>
+          <div class="text-slate-300 font-semibold text-[11px]">Margin: NO DATA</div>
         </div>
         <div class="bg-slate-900/80 px-3 py-2 rounded-xl border border-slate-800">
           <div class="text-yellow-400 font-bold">GOLD PETAL</div>
           <div class="text-slate-400 text-[10px] mt-0.5">1 Lot = 1 Gram</div>
-          <div class="text-slate-300 font-semibold text-[11px]">~₹1K Margin</div>
+          <div class="text-slate-300 font-semibold text-[11px]">Margin: NO DATA</div>
         </div>
       </div>
     </div>
@@ -633,11 +633,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
 
     function applyScanData(data) {
       if (!data) return;
-      const gDot = document.getElementById('gateway-dot');
-      const gText = document.getElementById('gateway-text');
 
-      if (gDot) gDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 pulse-dot';
-      if (gText) gText.textContent = 'GATEWAY: ONLINE';
       
       // Update Live IST Clock & UTC
       if (data.timestamp_ist) {
@@ -649,7 +645,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       const sessionPill = document.getElementById('exchange-session-pill');
       const sessionText = document.getElementById('session-status-text');
       
-      sessionText.textContent = session.phase_label || "MCX ACTIVE";
+      sessionText.textContent = session.phase_label || "SESSION: NO DATA";
       sessionPill.className = `text-xs mono font-bold px-3 py-1.5 rounded-xl border ${session.badge_class || 'bg-slate-800 text-slate-400 border-slate-700'}`;
 
       // Update EIA Shields
@@ -688,10 +684,6 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
         applyScanData(data);
       } catch (err) {
         console.error("Error loading scan data:", err);
-        const gDot = document.getElementById('gateway-dot');
-        const gText = document.getElementById('gateway-text');
-        if (gDot) gDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
-        if (gText) gText.textContent = 'RETRYING...';
         setTimeout(loadData, 3000);
       }
     }
@@ -731,6 +723,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       // Option Directive (CE / PE)
       const opt = p.option_directive || {};
       const optBadge = document.getElementById('priority-option-badge');
+      document.getElementById('priority-option-state').textContent = (opt.type === 'CALL' || opt.type === 'PUT') ? 'BREAKOUT' : 'NO SIGNAL';
       optBadge.textContent = opt.recommended_action || 'NONE';
       optBadge.className = `text-sm font-extrabold mono py-1.5 px-2.5 rounded-xl text-center border ${opt.badge_class || 'bg-slate-950 border-slate-800 text-slate-400'}`;
       
@@ -750,8 +743,8 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       document.getElementById(`${prefix}-price`).textContent = item.ltp != null ? `₹${Number(item.ltp).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}` : '₹--';
       
       const moveEl = document.getElementById(`${prefix}-move`);
-      const isUp = (item.ltp ?? 0) >= (item.box_mid ?? 0);
-      moveEl.textContent = `${isUp ? '+' : ''}${item.box_width_pct ?? '--'}% Band`;
+      const isUp = item.ltp != null && item.box_mid != null && item.ltp >= item.box_mid;
+      moveEl.textContent = item.box_width_pct != null ? `${isUp ? '+' : ''}${item.box_width_pct}% Band` : 'NO DATA';
       moveEl.className = `text-sm font-bold mono ${isUp ? 'text-emerald-400' : 'text-slate-400'}`;
 
       // Directive Badge (Futures)
@@ -840,8 +833,27 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       } catch (e) { /* next tick retries */ }
     }
 
+    // Real broker connection and the time of the last price
+    async function loadGateway() {
+      const dot = document.getElementById('gateway-dot'), txt = document.getElementById('gateway-text');
+      let ok = false, label = 'GATEWAY: NO DATA';
+      try {
+        const res = await fetch('/api/status');
+        if (res.ok) {
+          const s = await res.json();
+          ok = s.gateway_status.startsWith('GATEWAY: ONLINE') && !s.prices_stale;
+          label = s.gateway_status.replace(/ \(.*/, '') + (s.prices_as_of ? ` • ${s.prices_stale ? 'STALE, ' : ''}prices ${s.prices_as_of}` : ' • prices: NO DATA');
+          if (!String(s.contracts_source).startsWith('INDstocks')) { ok = false; label += ` • contracts: ${s.contracts_source}`; }
+        }
+      } catch (e) { /* shown as NO DATA */ }
+      txt.textContent = label;
+      dot.className = `w-2.5 h-2.5 rounded-full ${ok ? 'bg-emerald-400 pulse-dot' : 'bg-amber-400'}`;
+    }
+
     loadData();
     loadLivePrices();
+    loadGateway();
+    setInterval(loadGateway, 15000);
     setInterval(loadData, 15000);
     setInterval(loadLivePrices, 3000);
   </script>

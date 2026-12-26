@@ -40,7 +40,7 @@ class CommodityPriorityEngine:
     @staticmethod
     def calculate_atm_strike(ltp: float, strike_step: int) -> int:
         """Rounds LTP to nearest ATM strike step."""
-        if ltp <= 0 or strike_step <= 0:
+        if not ltp or ltp <= 0 or strike_step <= 0:
             return 0
         return int(round(ltp / strike_step) * strike_step)
 
@@ -55,7 +55,7 @@ class CommodityPriorityEngine:
         step = opt_spec.get("strike_step", 50)
         lot_size = opt_spec.get("option_lot_size", 100)
         
-        ltp = analysis.get("ltp", 0.0)
+        ltp = analysis.get("ltp")
         directive = analysis.get("directive", "")
         eia = analysis.get("eia_info", {})
         session = analysis.get("session_info", {})
@@ -116,7 +116,7 @@ class CommodityPriorityEngine:
         return {
             "recommended_action": "HOLD CASH / DO NOT BUY OPTIONS",
             "contract": "NONE",
-            "strike_name": f"ATM Watch: {prefix} {atm_strike}",
+            "strike_name": f"ATM Watch: {prefix} {atm_strike}" if atm_strike else "ATM: NO DATA",
             "type": "NONE",
             "strike_price": atm_strike,
             "badge_class": "bg-slate-900 border-slate-800 text-slate-400",
@@ -150,7 +150,7 @@ class CommodityPriorityEngine:
                 if "BUY" in directive or "SELL" in directive:
                     effective_score += 50
                 # Bonus for tight compression ready to burst
-                if box_width < 2.0:
+                if box_width is not None and box_width < 2.0:
                     effective_score += 15
                     
             candidates.append({
@@ -186,15 +186,15 @@ class CommodityPriorityEngine:
             "lot_unit": best_data.get("lot_unit", "1 Lot"),
             "priority_status": status_label,
             "confluence_score": best_data.get("confluence_score", 0),
-            "ltp": best_data.get("ltp", 0.0),
+            "ltp": best_data.get("ltp"),
             "futures_directive": best_data.get("directive", "STANDBY"),
             "option_directive": opt_directive,
             "entry_trigger": best_data.get("entry_price"),
             "stop_loss": best_data.get("stop_loss"),
             "target_1": best_data.get("target_1"),
             "target_2": best_data.get("target_2"),
-            "risk_per_lot_inr": best_data.get("risk_per_lot_inr", 0.0),
-            "gain_per_lot_inr": best_data.get("gain_per_lot_inr", 0.0),
+            "risk_per_lot_inr": best_data.get("risk_per_lot_inr"),
+            "gain_per_lot_inr": best_data.get("gain_per_lot_inr"),
             "reason": best_data.get("reason", ""),
             "eia_status": best_data.get("eia_info", {}).get("status", "CLEAR")
         }

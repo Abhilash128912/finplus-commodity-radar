@@ -30,7 +30,6 @@ COMMODITY_SPECS: Dict[str, Dict[str, Any]] = {
         "lot_size": 10,
         "tick_size": 1.0,
         "rupee_multiplier_per_point": 10.0,
-        "typical_margin_inr": 22000,
         "eia_day": 2, # Wednesday (0=Monday, 2=Wednesday)
         "eia_time_ist": "20:00",
         "description": "WTI Light Sweet Crude Oil Mini (MCX). High trend momentum during US evening session."
@@ -43,7 +42,6 @@ COMMODITY_SPECS: Dict[str, Dict[str, Any]] = {
         "lot_size": 250,
         "tick_size": 0.10,
         "rupee_multiplier_per_point": 250.0,
-        "typical_margin_inr": 28000,
         "eia_day": 3, # Thursday (3=Thursday)
         "eia_time_ist": "20:00",
         "description": "Henry Hub Natural Gas Mini (MCX). High volatility with explosive expansion breakouts."
@@ -56,7 +54,6 @@ COMMODITY_SPECS: Dict[str, Dict[str, Any]] = {
         "lot_size": 1,
         "tick_size": 1.0,
         "rupee_multiplier_per_point": 1.0,
-        "typical_margin_inr": 1000,
         "eia_day": None,
         "eia_time_ist": None,
         "description": "999 Purity Gold Petal (MCX). Ultra-micro contract for precise risk budgeting and multi-lot scaling."
