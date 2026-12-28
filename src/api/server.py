@@ -88,6 +88,11 @@ def serve_dashboard():
 def health_check():
     return {"status": "ok", "app": APP_NAME, "version": os.getenv("RENDER_GIT_COMMIT", "")[:7] or None}
 
+@app.api_route("/launch", methods=["GET", "HEAD"])
+def serve_launch_pad():
+    """Launch pad: a plain page of links to the other apps. Uses no market data and no login."""
+    return FileResponse(os.path.join(FRONTEND_DIR, "launch.html"))
+
 @app.get("/floater")
 def serve_floater():
     floater_path = os.path.join(FRONTEND_DIR, "floater.html")

@@ -1,5 +1,8 @@
 # 📝 CHANGELOG - FinPlus+ MCX Commodity Radar (APP-03)
 
+### [2026-12-28] — Launch pad page at /launch (Abhilash's OK of 28-Dec)
+* **Added:** `/launch` serves `frontend/launch.html`, a plain page of links to the other apps. It uses no market data and no login. Nothing else changed.
+
 ### [2026-12-28] — 2027 MCX holidays
 - 2027 full-day and morning-closed dates added. MCX closes at 17:00 on 1 Jan 2027 (evening session off).
 
