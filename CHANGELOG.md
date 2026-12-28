@@ -1,5 +1,8 @@
 # 📝 CHANGELOG - FinPlus+ MCX Commodity Radar (APP-03)
 
+### [2026-12-28] — 2027 MCX holidays
+- 2027 full-day and morning-closed dates added. MCX closes at 17:00 on 1 Jan 2027 (evening session off).
+
 ### [2026-12-26] — No made-up numbers (Abhilash's OK of 26-Dec)
 - The gateway line shows the real broker connection and the time of the last price; older than 2 minutes reads STALE.
 - A missing price, average, range, day high, low or change reads NO DATA. It is no longer 0 or a copy of the last price.

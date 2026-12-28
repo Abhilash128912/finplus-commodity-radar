@@ -20,7 +20,10 @@ def us_dst_active(now_dt: datetime) -> bool:
 
 
 def mcx_close_hhmm(now_dt: datetime) -> int:
-    """MCX non-agri close: 23:30 IST during US daylight saving, 23:55 IST otherwise."""
+    """MCX non-agri close: 23:30 IST during US daylight saving, 23:55 IST otherwise, 17:00 when the evening session is off."""
+    from src.utils.indian_market_calendar import MCX_EVENING_CLOSED_HOLIDAYS
+    if now_dt.strftime("%Y-%m-%d") in MCX_EVENING_CLOSED_HOLIDAYS:
+        return 1700
     return 2330 if us_dst_active(now_dt) else 2355
 
 
