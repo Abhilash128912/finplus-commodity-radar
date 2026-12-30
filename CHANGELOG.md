@@ -1,5 +1,8 @@
 # 📝 CHANGELOG - FinPlus+ MCX Commodity Radar (APP-03)
 
+### [2026-12-30] — Card look
+* New card look, shared by all the apps: black page, charcoal cards, brass buttons, green cards for gains and red for losses, with an arrow so colour is not the only sign. Looks only: no figure, rule, link or page changed. Launch pad: each app is a card with a status line and an Open button. The links are the same.
+
 ### [2026-12-28] — Launch pad page at /launch (Abhilash's OK of 28-Dec)
 * **Added:** `/launch` serves `frontend/launch.html`, a plain page of links to the other apps. It uses no market data and no login. Nothing else changed.
 
