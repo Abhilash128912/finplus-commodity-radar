@@ -32,7 +32,6 @@
   .pad small { display:flex; gap:.5rem; margin:.7rem 0 1rem; font-size:.875rem; color:var(--soft); }
   .pad small::before { content:""; flex:none; width:.7rem; height:.7rem; margin-top:.3rem; border:2px solid var(--soft); border-radius:50%; }
   .pad .ready::before { border-color:#22c464; background:#22c464; }
-  .pad .paused::before { width:.6rem; border-width:0 .2rem; border-color:var(--brass); border-radius:0; }
   .pad i { display:grid; place-items:center; min-height:3rem; margin-top:auto; border-radius:.5rem;
     background:var(--brass); color:#0d0e0f; font-style:normal; font-weight:700; font-size:1.0625rem; }
   .pads .main { border-color:var(--brass); }
@@ -63,7 +62,7 @@
     <h2 id="g2">Market</h2>
     <ul class="pads">
       <li><a class="pad" href="https://finplus-index-breadth.onrender.com"><b>Market Trend</b><span>Nifty and Sensex breadth</span><small>Sleeps when idle, can take a minute to open</small><i>Open</i></a></li>
-      <li><a class="pad" href="https://finplus-swing-charts.onrender.com/"><b>Swing charts</b><span>Charts for swing trades</span><small class="paused">Paused at times. If it says suspended, resume it on Render</small><i>Open</i></a></li>
+      <li><a class="pad" href="https://finplus-swing-charts.onrender.com/"><b>Swing charts</b><span>Charts for swing trades</span><small>Sleeps when idle, can take a minute to open</small><i>Open</i></a></li>
     </ul>
   </section>
 
